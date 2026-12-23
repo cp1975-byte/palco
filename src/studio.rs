@@ -114,6 +114,8 @@ pub struct Analysis {
     /// pitch-class energy of the band per beat, and where each of those beats starts
     pub chroma: Vec<[f32; 12]>,
     pub chroma_t: Vec<f32>,
+    /// where sung syllables start in the voice: (time, strength)
+    pub onsets: Vec<(f32, f32)>,
 }
 
 /// Time step of `peaks` and `voice`.
@@ -255,6 +257,65 @@ fn onset_envelope(x: &[f32]) -> Vec<f32> {
     }
     let sd = (out.iter().map(|v| v * v).sum::<f32>() / out.len().max(1) as f32).sqrt().max(1e-9);
     out.iter().map(|v| v / sd).collect()
+}
+
+/// Time step of the voice's syllable search.
+const SYL_DT: f32 = 0.01;
+
+/// Where sung syllables start in the separated voice: (time, strength).
+/// A syllable is a new vowel: sound in the vowel range (200–4000 Hz) that
+/// rises, or whose colour changes, after a dip or a consonant.
+pub fn voice_onsets(voice: &[f32], rate: u32) -> Vec<(f32, f32)> {
+    let hop = ((rate as f32 * SYL_DT) as usize).max(1);
+    let n = if rate > 30_000 { 2048 } else { 1024 };
+    let spec = spectra(voice, n, hop);
+    if spec.len() < 3 {
+        return Vec::new();
+    }
+    let bin = |hz: f32| ((hz / rate as f32 * n as f32) as usize).min(n / 2);
+    let (lo, hi) = (bin(200.0), bin(4000.0));
+    // loudness of the vowel range, in dB, and how much new sound comes in
+    let energy: Vec<f32> = spec.iter().map(|s| 10.0 * (s[lo..hi].iter().map(|m| m * m).sum::<f32>() + 1e-9).log10()).collect();
+    let loud = percentile(&energy, 0.9);
+    let mut flux = vec![0f32; spec.len()];
+    for f in 1..spec.len() {
+        let (a, b) = (&spec[f], &spec[f - 1]);
+        flux[f] = (lo..hi).map(|k| ((1.0 + 100.0 * a[k]).ln() - (1.0 + 100.0 * b[k]).ln()).max(0.0)).sum::<f32>();
+    }
+    // a frame's rise in loudness over the next 40 ms against the 40 ms before
+    let rise: Vec<f32> = (0..energy.len())
+        .map(|f| {
+            let before = energy[f.saturating_sub(4)..f.max(1)].iter().cloned().fold(f32::MAX, f32::min);
+            let after = energy[f..(f + 4).min(energy.len())].iter().cloned().fold(f32::MIN, f32::max);
+            (after - before).max(0.0)
+        })
+        .collect();
+    let fsd = (flux.iter().map(|v| v * v).sum::<f32>() / flux.len() as f32).sqrt().max(1e-6);
+    let score: Vec<f32> = (0..flux.len()).map(|f| flux[f] / fsd + rise[f] / 4.0).collect();
+    // peaks: the highest within 60 ms, above the local level, with the voice heard just after
+    let mut out: Vec<(f32, f32)> = Vec::new();
+    for f in 1..score.len() - 1 {
+        let (a, b) = (f.saturating_sub(6), (f + 7).min(score.len()));
+        if score[a..b].iter().any(|v| *v > score[f]) || score[f] <= 0.0 {
+            continue;
+        }
+        let (wa, wb) = (f.saturating_sub(50), (f + 50).min(score.len()));
+        let local = mean(&score[wa..wb]);
+        let heard = energy[f..(f + 8).min(energy.len())].iter().cloned().fold(f32::MIN, f32::max) > loud - 30.0;
+        if score[f] > 1.1 * local + 0.3 && heard {
+            let t = f as f32 * SYL_DT + n as f32 / 2.0 / rate as f32 - 0.5 * SYL_DT;
+            if let Some(last) = out.last_mut() {
+                if t - last.0 < 0.07 {
+                    if score[f] > last.1 {
+                        *last = (t, score[f]);
+                    }
+                    continue;
+                }
+            }
+            out.push((t, score[f]));
+        }
+    }
+    out
 }
 
 fn autocorr(env: &[f32], lag: f32) -> f32 {
@@ -1481,19 +1542,84 @@ pub fn syllable_starts(w: &str) -> Vec<usize> {
     starts
 }
 
-/// The syllable of `w` being sung at time `t` (its byte offset): short
-/// syllables first, a held word holds its last one.
-fn syllable_at(w: &Word, t: f32) -> usize {
-    let text = w.text.trim();
-    let syl = syllable_starts(text);
+/// When each syllable of `w` is sung: (byte offset, time). The syllable
+/// starts heard in the voice (`onsets`) are matched to the syllables in
+/// order, near where an even spread would put them; a syllable with no
+/// start heard goes between its neighbours. `until` is when the next word
+/// starts, `after` when the last syllable before it was sung.
+pub fn syllable_times(w: &Word, after: f32, until: Option<f32>, onsets: &[(f32, f32)]) -> Vec<(usize, f32)> {
+    let syl = syllable_starts(w.text.trim());
     let n = syl.len();
-    if n <= 1 || t <= w.start {
-        return 0;
+    let end = until.map(|u| u.min(w.end.max(w.start + 0.05))).unwrap_or(w.end).max(w.start + 0.05);
+    // the first syllable: the voice start nearest the word's start
+    let t0 = onsets
+        .iter()
+        .filter(|o| o.0 >= (w.start - 0.1).max(after + 0.06) && o.0 <= (w.start + 0.15).min(end - 0.02))
+        .min_by(|a, b| (a.0 - w.start).abs().total_cmp(&(b.0 - w.start).abs()))
+        .map(|o| o.0)
+        .unwrap_or(w.start);
+    if n <= 1 {
+        return vec![(0, t0)];
     }
-    let dur = (w.end - w.start).max(0.05);
+    let dur = (end - t0).max(0.05);
+    // short syllables first, a held word holds its last one
     let step = if dur > 0.3 * n as f32 + 0.3 { 0.22 } else { dur / n as f32 };
-    let k = (((t - w.start) / step) as usize).min(n - 1);
-    syl[k]
+    let expect = |k: usize| t0 + k as f32 * step;
+    let heard: Vec<(f32, f32)> = onsets.iter().copied().filter(|o| o.0 > t0 + 0.06 && o.0 < end - 0.03).collect();
+    let cand: Vec<f32> = heard.iter().map(|o| o.0).collect();
+    // best ordered matching of syllables 1..n to the starts heard: the even
+    // spread is only a weak guess, a clear start left over costs more than a faint one
+    const MISS: f32 = 0.3;
+    let leave = |j: usize| 0.08 * (heard[j].1 / 5.0).clamp(0.3, 1.5);
+    let (s, m) = (n - 1, cand.len());
+    let mut cost = vec![vec![f32::MAX; m + 1]; s + 1];
+    let mut from = vec![vec![0u8; m + 1]; s + 1];
+    for j in 0..=m {
+        cost[0][j] = if j == 0 { 0.0 } else { cost[0][j - 1] + leave(j - 1) };
+    }
+    for k in 1..=s {
+        cost[k][0] = k as f32 * MISS;
+        from[k][0] = 1;
+        for j in 1..=m {
+            let skip_start = cost[k][j - 1] + leave(j - 1);
+            let skip_syl = cost[k - 1][j] + MISS;
+            let take = cost[k - 1][j - 1] + 0.3 * (cand[j - 1] - expect(k)).abs();
+            let (best, f) = if take <= skip_start && take <= skip_syl { (take, 2) } else if skip_syl <= skip_start { (skip_syl, 1) } else { (skip_start, 0) };
+            cost[k][j] = best;
+            from[k][j] = f;
+        }
+    }
+    let mut times: Vec<Option<f32>> = vec![None; n];
+    times[0] = Some(t0);
+    let (mut k, mut j) = (s, m);
+    while k > 0 {
+        match from[k][j] {
+            2 => {
+                times[k] = Some(cand[j - 1]);
+                k -= 1;
+                j -= 1;
+            }
+            1 => k -= 1,
+            _ => j -= 1,
+        }
+    }
+    // syllables with no start heard: spread between the known ones
+    let known: Vec<(usize, f32)> = times.iter().enumerate().filter_map(|(k, t)| t.map(|t| (k, t))).collect();
+    let mut out = Vec::with_capacity(n);
+    for k in 0..n {
+        let t = match times[k] {
+            Some(t) => t,
+            None => {
+                let (pk, pt) = known.iter().rev().find(|x| x.0 < k).copied().unwrap_or((0, t0));
+                match known.iter().find(|x| x.0 > k) {
+                    Some(&(nk, nt)) => pt + (nt - pt) * (k - pk) as f32 / (nk - pk) as f32,
+                    None => pt + (k - pk) as f32 * step.min((end - pt) / (n - pk) as f32),
+                }
+            }
+        };
+        out.push((syl[k], t));
+    }
+    out
 }
 
 fn section_of_exact(secs: &[Section], t: f32) -> Option<usize> {
@@ -1565,36 +1691,58 @@ pub fn chart(a: &Analysis, title: &str, artist: &str, name: impl Fn(Part) -> Str
         // (word, byte offset in it) -> (time, chord)
         let mut at: std::collections::BTreeMap<(usize, usize), (f32, String)> = std::collections::BTreeMap::new();
         let mut trailing: Vec<String> = Vec::new();
+        // every syllable of the part and when it is sung
+        let mut syls: Vec<((usize, usize), f32)> = Vec::new();
+        for (p, &i) in in_sec.iter().enumerate() {
+            let until = in_sec.get(p + 1).map(|n| a.words[*n].start);
+            let after = syls.last().map(|x| x.1).unwrap_or(f32::MIN);
+            syls.extend(syllable_times(&a.words[i], after, until, &a.onsets).into_iter().map(|(off, t)| ((i, off), t)));
+        }
+        let syl_time: std::collections::HashMap<(usize, usize), f32> = syls.iter().copied().collect();
+        // a syllable sung on the change (or pushed a little before it) takes it,
+        // even in the middle of a word
+        let early_win = (0.5 * beat).clamp(0.2, 0.35);
         for (t, c) in &chords {
             let tt = t + lead;
             let first_word = in_sec[0];
-            // word times wobble by about 0.2 s: a word starting that close to
-            // the change takes it on its first syllable
-            let near = in_sec
+            let on_it = syls
                 .iter()
-                .copied()
-                .filter(|i| (a.words[*i].start - t).abs() <= 0.25)
-                .min_by(|x, y| (a.words[*x].start - t).abs().total_cmp(&(a.words[*y].start - t).abs()));
-            let slot = if let Some(i) = near {
-                Some((i, 0))
-            } else { match in_sec.iter().rposition(|i| a.words[*i].start <= tt) {
-                None => Some((first_word, 0)),
-                Some(p) => {
-                    let i = in_sec[p];
-                    let w = &a.words[i];
-                    let next = in_sec.get(p + 1).copied();
-                    let finished = tt >= w.end - 0.05;
-                    // a change at the end of a line that leads into the next one
-                    let into_next = last_in_line.contains(&i) && next.is_some_and(|n| a.words[n].start - tt < beat);
-                    match next {
-                        Some(n) if finished || into_next => Some((n, 0)),
-                        None if finished && tt > w.end + beat => None,
-                        _ => Some((i, syllable_at(w, tt))),
+                .filter(|(_, s)| *s >= t - early_win && *s <= t + 0.22)
+                // a little early is likelier than late: singers push
+                .min_by(|x, y| {
+                    let d = |s: f32| if s < *t { (t - s) * 0.8 } else { s - t };
+                    d(x.1).total_cmp(&d(y.1))
+                })
+                .map(|x| x.0);
+            let slot = if let Some(k) = on_it {
+                Some(k)
+            } else {
+                match in_sec.iter().rposition(|i| a.words[*i].start <= tt) {
+                    None => Some((first_word, 0)),
+                    Some(p) => {
+                        let i = in_sec[p];
+                        let w = &a.words[i];
+                        let next = in_sec.get(p + 1).copied();
+                        let finished = tt >= w.end - 0.05;
+                        // a change at the end of a line that leads into the next one
+                        let into_next = last_in_line.contains(&i) && next.is_some_and(|n| a.words[n].start - tt < beat);
+                        match next {
+                            Some(n) if finished || into_next => Some((n, 0)),
+                            None if finished && tt > w.end + beat => None,
+                            // a held word: the syllable being held when the chord changes
+                            _ => Some((i, syls.iter().filter(|x| x.0 .0 == i && x.1 <= tt).last().map(|x| x.0 .1).unwrap_or(0))),
+                        }
                     }
                 }
-            } };
+            };
             match slot {
-                Some(k) => {
+                Some(mut k) => {
+                    // two changes on one syllable: the later one goes to the next
+                    if at.contains_key(&k) {
+                        if let Some(n) = syls.iter().position(|x| x.0 == k).and_then(|p| syls.get(p + 1)) {
+                            k = n.0;
+                        }
+                    }
                     at.insert(k, (*t, c.clone()));
                 }
                 None => trailing.push(c.clone()),
@@ -1606,9 +1754,10 @@ pub fn chart(a: &Analysis, title: &str, artist: &str, name: impl Fn(Part) -> Str
             if at.contains_key(&(f, 0)) {
                 continue;
             }
-            let t0 = a.words[f].start;
-            // a change just after the line starts moves to its start
-            let early = at.range((f, 0)..(f, usize::MAX)).next().map(|(k, v)| (*k, v.clone())).filter(|(_, v)| v.0 - t0 < 0.35);
+            let t0 = syl_time.get(&(f, 0)).copied().unwrap_or(a.words[f].start);
+            // a change a hair after the line starts moves to its start (one on
+            // a later syllable of the first word stays there)
+            let early = at.range((f, 0)..(f, usize::MAX)).next().map(|(k, v)| (*k, v.clone())).filter(|(_, v)| v.0 - t0 < 0.12);
             match early {
                 Some((k, v)) => {
                     at.remove(&k);
@@ -1696,6 +1845,7 @@ pub fn analyse(mix: &[f32], voice: Option<&[f32]>, rate: u32, words: Vec<Word>) 
         voice: voice_lv,
         chroma: cr.chroma,
         chroma_t: cr.chroma_t,
+        onsets: voice.map(|v| voice_onsets(v, rate)).unwrap_or_default(),
     };
     let (secs, found) = find_sections(&a);
     a.sections = secs;
@@ -1898,10 +2048,47 @@ mod tests {
         assert_eq!(pieces("traz,"), ["traz,"]);
         assert_eq!(pieces("Fala-me"), ["Fa", "la-", "me"]);
         assert_eq!(pieces("amazing"), ["a", "ma", "zing"]);
-        // a held word takes the chord on its held (last) syllable
+        // with no voice heard: short syllables first, the last one held
         let w = Word { text: "lembrávamos".into(), start: 10.0, end: 12.0, brk: 0 };
-        assert_eq!(syllable_at(&w, 11.5), "lembráva".len());
-        assert_eq!(syllable_at(&w, 10.0), 0);
+        let st = syllable_times(&w, f32::MIN, None, &[]);
+        assert_eq!(st.iter().map(|x| x.0).collect::<Vec<_>>(), [0, "lem".len(), "lembrá".len(), "lembráva".len()]);
+        assert!(st.windows(2).all(|p| p[1].1 > p[0].1) && st[3].1 < 11.0, "{st:?}");
+    }
+
+    #[test]
+    fn syllables_take_the_starts_heard_in_the_voice() {
+        // "chocolatinho" sung unevenly: a long "co", then quick syllables
+        let w = Word { text: "chocolatinho".into(), start: 1.0, end: 3.0, brk: 0 };
+        let heard = [(1.05, 5.0), (1.2, 4.0), (2.0, 6.0), (2.25, 5.0), (2.5, 4.0), (2.9, 1.0)];
+        let st = syllable_times(&w, f32::MIN, Some(3.0), &heard);
+        let times: Vec<f32> = st.iter().map(|x| x.1).collect();
+        assert_eq!(times, [1.05, 1.2, 2.0, 2.25, 2.5], "{st:?}");
+        // a start the last word already used is not taken again
+        let w2 = Word { text: "uma".into(), start: 1.1, end: 1.6, brk: 0 };
+        assert_eq!(syllable_times(&w2, 1.05, None, &[(1.05, 5.0), (1.4, 5.0)]).iter().map(|x| x.1).collect::<Vec<_>>(), [1.1, 1.4]);
+    }
+
+    #[test]
+    fn a_chord_change_in_the_middle_of_a_word_lands_on_its_syllable() {
+        let words = vec![
+            Word { text: "o".into(), start: 0.5, end: 1.0, brk: 0 },
+            Word { text: "chocolatinho".into(), start: 1.0, end: 3.0, brk: 0 },
+            Word { text: "doce".into(), start: 3.0, end: 3.8, brk: 0 },
+        ];
+        // an even spread would put 2.0 s on "co"; the voice says "la" starts there
+        let a = Analysis {
+            duration: 4.0,
+            tempo: 120.0,
+            meter: 4,
+            key: (0, false),
+            chords: vec![ChordSpan { start: 0.0, end: 2.0, root: 0, minor: false }, ChordSpan { start: 2.0, end: 4.0, root: 7, minor: false }],
+            words,
+            sections: vec![Section { start: 0.0, end: 4.0, part: Part::Verse }],
+            onsets: vec![(0.52, 5.0), (1.05, 5.0), (1.2, 4.0), (2.0, 6.0), (2.25, 5.0), (2.5, 4.0), (3.02, 5.0), (3.4, 4.0)],
+            ..Default::default()
+        };
+        let t = chart(&a, "x", "", |p| p.name().to_string());
+        assert!(t.contains("[C]o choco[G]latinho doce"), "{t}");
     }
 
     #[test]
@@ -1933,6 +2120,38 @@ mod tests {
         assert_eq!(heading_part("Ponte:"), Some(Part::Bridge));
         assert_eq!(heading_part("Final de tarde"), None);
         assert_eq!(heading_part("Solo de mim"), None);
+    }
+
+    /// How well the syllable search lines up with the heard words of a dumped recording.
+    #[test]
+    #[ignore]
+    fn dumped_onsets() {
+        let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
+        let voice: Vec<f32> = std::fs::read(dir.join("voice.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let words: Vec<Word> = serde_json::from_slice(&std::fs::read(dir.join("words.json")).unwrap()).unwrap();
+        let t = std::time::Instant::now();
+        let on = voice_onsets(&voice, 44_100);
+        eprintln!("{} onsets in {:.2} s", on.len(), t.elapsed().as_secs_f32());
+        let mut d: Vec<f32> = words.iter().map(|w| on.iter().map(|o| o.0 - w.start).min_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap_or(9.0)).collect();
+        let near = d.iter().filter(|x| x.abs() < 0.08).count();
+        let syl: usize = words.iter().map(|w| syllable_starts(w.text.trim()).len()).sum();
+        d.sort_by(|a, b| a.total_cmp(b));
+        eprintln!("words {} syllables {} ; onset within 80 ms of a word start: {} ; median offset {:.3}", words.len(), syl, near, d[d.len() / 2]);
+        let (mut exact, mut err) = (0, 0usize);
+        for (i, w) in words.iter().enumerate() {
+            let end = words.get(i + 1).map(|x| x.start).unwrap_or(w.end).min(w.end + 0.3);
+            let c = on.iter().filter(|o| o.0 >= w.start - 0.05 && o.0 < end - 0.05).count();
+            let n = syllable_starts(w.text.trim()).len();
+            exact += (c == n) as usize;
+            err += c.abs_diff(n);
+        }
+        eprintln!("SCORE exact {exact} / {} ; count error {err}", words.len());
+        if std::env::var_os("PALCO_STUDIO_DEBUG").is_some() {
+            for w in &words {
+                let inside: Vec<String> = on.iter().filter(|o| o.0 >= w.start - 0.1 && o.0 < w.end).map(|o| format!("{:.2}({:.1})", o.0, o.1)).collect();
+                eprintln!("{:>6.2} {:>6.2} {:<14} {} | {}", w.start, w.end, w.text, syllable_starts(w.text.trim()).len(), inside.join(" "));
+            }
+        }
     }
 
     #[test]

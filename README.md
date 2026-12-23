@@ -21,6 +21,11 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.5.1
+
+- **Chords on the exact syllable**: the AI Studio now hears where each sung syllable starts in the separated voice, and puts each chord change on the syllable being sung at that moment, also in the middle of a word ("choco[G]latinho").
+- **Fixes**: the Windows installer is built with newer tools; the example songs in the tests are invented.
+
 ### 0.5.0
 
 - **Backups to Google Drive, Dropbox…**: Utilities ▸ "Save a backup to Google Drive, Dropbox…" saves everything (songs, sets, sheets and tracks) in one file wherever you choose; Restore ▸ "from a file" brings it back.
