@@ -720,6 +720,12 @@ pub struct ChordResult {
 }
 
 pub fn detect_chords(x: &[f32], rate: u32, beats: &[f32], duration: f32) -> ChordResult {
+    detect_chords_with(x, rate, beats, duration, None)
+}
+
+/// With the ChordMini model's chances (`model`) the chords come from it; the
+/// band's pitch classes still find the repeats, the key and the bar lines.
+pub fn detect_chords_with(x: &[f32], rate: u32, beats: &[f32], duration: f32, model: Option<&FrameChords>) -> ChordResult {
     let mono = resample_mono(x, rate, CHROMA_RATE);
     let (tr, bs) = chroma(&mono);
     let mut bounds = vec![0.0];
@@ -729,7 +735,10 @@ pub fn detect_chords(x: &[f32], rate: u32, beats: &[f32], duration: f32) -> Chor
     let bb = per_beat(&bs, &bounds);
     let energy: Vec<f32> = tb.iter().map(|c| c.iter().sum::<f32>()).collect();
     let quiet_level = percentile(&energy, 0.9) * 0.08;
-    let scores: Vec<[f32; N_STATES]> = tb.iter().zip(&bb).zip(&energy).map(|((t, b), e)| beat_scores(t, b, *e < quiet_level)).collect();
+    let scores: Vec<[f32; N_STATES]> = match model {
+        Some(fc) if !fc.probs.is_empty() => model_scores(fc, &bounds),
+        _ => tb.iter().zip(&bb).zip(&energy).map(|((t, b), e)| beat_scores(t, b, *e < quiet_level)).collect(),
+    };
     let scores = with_repeats(&scores, &tb, &bb);
     let mut sum = [0f32; 12];
     for c in &tb {
@@ -775,6 +784,114 @@ pub fn detect_chords(x: &[f32], rate: u32, beats: &[f32], duration: f32) -> Chor
         .collect();
     bounds.pop();
     ChordResult { spans, key, meter, downbeat, chroma, chroma_t: bounds }
+}
+
+// ------------------------------------------------------------ ChordMini (learned chords)
+
+/// What the ChordMini model hears: the constant-Q spectrum librosa gives
+/// for `cqt(sr=22050, hop_length=2048, fmin=C1, n_bins=144, bins_per_octave=24)`,
+/// as log(|C| + 1e-6), one row per frame (every `CQT_DT` seconds).
+pub const CQT_BINS: usize = 144;
+pub const CQT_DT: f32 = 2048.0 / 22_050.0;
+
+pub fn cqt_features(x: &[f32], rate: u32) -> Vec<[f32; CQT_BINS]> {
+    // worked out at 11025 Hz (hop 1024), one octave at a time, each lower
+    // octave on a signal halved again (as librosa does)
+    const R0: f32 = 11_025.0;
+    const BPO: usize = 24;
+    let mut y = resample_mono(x, rate, R0 as u32);
+    if y.is_empty() {
+        return Vec::new();
+    }
+    let frames = 1 + y.len() / 1024;
+    let mut out = vec![[0f32; CQT_BINS]; frames];
+    let r = 2f32.powf(2.0 / BPO as f32);
+    let q = (r + 1.0) / (r - 1.0);
+    let fmin = 32.703_197_f32;
+    for o in 0..CQT_BINS / BPO {
+        let rate_o = R0 / (1u32 << o) as f32;
+        let hop = 1024usize >> o;
+        let n = y.len() as isize;
+        for k in CQT_BINS - BPO * (o + 1)..CQT_BINS - BPO * o {
+            let f = fmin * 2f32.powf(k as f32 / BPO as f32);
+            let l_full = q * R0 / f;
+            let l = l_full / (1u32 << o) as f32;
+            let (a, b) = ((-l / 2.0).floor() as isize, (l / 2.0).floor() as isize);
+            let len = (b - a) as usize;
+            let mut wsum = 0.0f32;
+            let kern: Vec<(f32, f32)> = (0..len)
+                .map(|m| {
+                    let w = 0.5 - 0.5 * (2.0 * std::f32::consts::PI * m as f32 / len as f32).cos();
+                    wsum += w;
+                    let ph = 2.0 * std::f32::consts::PI * f * (a + m as isize) as f32 / rate_o;
+                    (w * ph.cos(), w * ph.sin())
+                })
+                .collect();
+            // librosa's scaling: the same level whatever the length
+            let scale = std::f32::consts::SQRT_2 * l_full.sqrt() / wsum.max(1e-9);
+            for (t, row) in out.iter_mut().enumerate() {
+                let c = (t * hop) as isize;
+                let (mut re, mut im) = (0.0f32, 0.0f32);
+                let from = (c + a).max(0);
+                let to = (c + b).min(n);
+                for i in from..to {
+                    let (kr, ki) = kern[(i - c - a) as usize];
+                    let v = y[i as usize];
+                    re += v * kr;
+                    im += v * ki;
+                }
+                row[k] = ((re * re + im * im).sqrt() * scale + 1e-6).ln();
+            }
+        }
+        if hop % 2 == 0 {
+            y = resample_mono(&y, 2, 1);
+        }
+    }
+    out
+}
+
+/// The model's 170 answers per frame folded into ours: each root's major-like
+/// chords (major, 7, maj7, 6, sus, aug) and minor-like ones (minor, m7, dim…);
+/// "no chord" and "other" go to the last state.
+pub fn chordmini_states(p: &[f32]) -> [f32; N_STATES] {
+    // per root, in the model's order: min maj dim aug min6 maj6 min7 minmaj7 maj7 7 dim7 hdim7 sus2 sus4
+    const MINOR: [bool; 14] = [true, false, true, false, true, false, true, true, false, false, true, true, false, false];
+    let mut s = [0f32; N_STATES];
+    for (i, v) in p.iter().enumerate().take(170) {
+        if i >= 168 {
+            s[24] += v;
+        } else {
+            let (root, q) = (i / 14, i % 14);
+            s[if MINOR[q] { 12 + root } else { root }] += v;
+        }
+    }
+    s
+}
+
+/// The model's chord chances, one row per `dt` seconds.
+pub struct FrameChords {
+    pub dt: f32,
+    pub probs: Vec<[f32; N_STATES]>,
+}
+
+/// Per beat, the model's average chances (scaled like `beat_scores`).
+fn model_scores(fc: &FrameChords, bounds: &[f32]) -> Vec<[f32; N_STATES]> {
+    let n = fc.probs.len();
+    bounds
+        .windows(2)
+        .map(|w| {
+            let a = ((w[0] / fc.dt).round() as usize).min(n.saturating_sub(1));
+            let b = ((w[1] / fc.dt).round() as usize).clamp(a + 1, n.max(a + 1));
+            let mut s = [0f32; N_STATES];
+            for p in fc.probs.iter().take(b).skip(a) {
+                for k in 0..N_STATES {
+                    s[k] += p[k];
+                }
+            }
+            let c = (b - a).min(n.saturating_sub(a)).max(1) as f32;
+            s.map(|v| 2.0 * v / c)
+        })
+        .collect()
 }
 
 /// Tempo (BPM) and beat times of a recording.
@@ -1895,6 +2012,11 @@ pub fn chart(a: &Analysis, title: &str, artist: &str, name: impl Fn(Part) -> Str
 /// Analyse a song from its mix, its voice (if separated) and the sung words.
 /// `mix` and `voice` are mono at `rate`.
 pub fn analyse(mix: &[f32], voice: Option<&[f32]>, rate: u32, words: Vec<Word>) -> Analysis {
+    analyse_with(mix, voice, rate, words, None)
+}
+
+/// `model`: the ChordMini model's chord chances for the recording, when it ran.
+pub fn analyse_with(mix: &[f32], voice: Option<&[f32]>, rate: u32, words: Vec<Word>, model: Option<&FrameChords>) -> Analysis {
     let duration = mix.len() as f32 / rate.max(1) as f32;
     let (tempo, beats) = detect_beats(mix, rate);
     // chords from the band without the voice when we have it
@@ -1902,7 +2024,7 @@ pub fn analyse(mix: &[f32], voice: Option<&[f32]>, rate: u32, words: Vec<Word>) 
         Some(v) => mix.iter().zip(v).map(|(m, v)| m - v).collect(),
         None => mix.to_vec(),
     };
-    let cr = detect_chords(&band, rate, &beats, duration);
+    let cr = detect_chords_with(&band, rate, &beats, duration, model);
     let peaks = levels(mix, rate);
     let voice_lv = match voice {
         Some(v) => levels(v, rate),
@@ -2210,6 +2332,39 @@ mod tests {
         assert_eq!(heading_part("Solo de mim"), None);
     }
 
+    /// The model's input for a dumped recording, written to PALCO_CQT_OUT (frames × 144, f32).
+    #[test]
+    #[ignore]
+    fn dumped_cqt() {
+        let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
+        let mix: Vec<f32> = std::fs::read(dir.join("mix.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let t = std::time::Instant::now();
+        let f = cqt_features(&mix, 44_100);
+        eprintln!("{} frames in {:.2} s", f.len(), t.elapsed().as_secs_f32());
+        let bytes: Vec<u8> = f.iter().flat_map(|r| r.iter().flat_map(|v| v.to_le_bytes())).collect();
+        std::fs::write(std::env::var("PALCO_CQT_OUT").unwrap(), bytes).unwrap();
+    }
+
+    #[test]
+    fn a_pure_tone_lights_its_own_cqt_bin() {
+        // A4 = 440 Hz is bin 24 * log2(440 / C1) = 24 * 3.75 = 90
+        let x: Vec<f32> = (0..44_100 * 3).map(|i| (2.0 * std::f32::consts::PI * 440.0 * i as f32 / 44_100.0).sin() * 0.5).collect();
+        let f = cqt_features(&x, 44_100);
+        let row = &f[f.len() / 2];
+        let best = (0..CQT_BINS).max_by(|a, b| row[*a].total_cmp(&row[*b])).unwrap();
+        assert_eq!(best, 90);
+    }
+
+    #[test]
+    fn the_models_answers_fold_into_major_and_minor() {
+        let mut p = vec![0f32; 170];
+        p[9 * 14] = 0.5; // A:min
+        p[7 * 14 + 9] = 0.3; // G:7
+        p[169] = 0.2; // N
+        let s = chordmini_states(&p);
+        assert_eq!((s[12 + 9], s[7], s[24]), (0.5, 0.3, 0.2));
+    }
+
     /// Repeats of one part should get the same chords: PALCO_REPEATS="t1,t2,…" and PALCO_REPEAT_LEN.
     #[test]
     #[ignore]
@@ -2222,7 +2377,8 @@ mod tests {
         let duration = mix.len() as f32 / 44_100.0;
         let (_, beats) = detect_beats(&mix, 44_100);
         let band: Vec<f32> = mix.iter().zip(&voice).map(|(m, v)| m - v).collect();
-        let cr = detect_chords(&band, 44_100, &beats, duration);
+        let frames = std::env::var_os("PALCO_CHORD_MODEL").filter(|m| !m.is_empty()).map(|m| crate::studio_engine::chord_frames(std::path::Path::new(&m), &mix, 44_100, 4).unwrap());
+        let cr = detect_chords_with(&band, 44_100, &beats, duration, frames.as_ref());
         let at = |t: f32| cr.spans.iter().find(|c| c.start <= t && t < c.end).map(|c| chord_name(c, cr.key)).unwrap_or("-".into());
         let (mut same, mut all) = (0, 0);
         for k in 0..(len / 0.1) as usize {
@@ -2308,7 +2464,14 @@ mod tests {
                 }
             }
         }
-        let a = analyse(&mix, Some(&voice), 44_100, words);
+        // PALCO_CHORD_MODEL=<onnx>: the chords from the ChordMini model
+        let frames = std::env::var_os("PALCO_CHORD_MODEL").filter(|m| !m.is_empty()).map(|m| crate::studio_engine::chord_frames(std::path::Path::new(&m), &mix, 44_100, 4).unwrap());
+        let a = analyse_with(&mix, Some(&voice), 44_100, words, frames.as_ref());
+        if std::env::var_os("PALCO_STUDIO_DEBUG").is_some() {
+            for c in &a.chords {
+                eprintln!("{:>7.2} {:>7.2} {}", c.start, c.end, chord_name(c, a.key));
+            }
+        }
         eprintln!("tempo {} meter {} key {} chorus {}", a.tempo, a.meter, key_name(a.key), a.chorus_found);
         for s in &a.sections {
             eprintln!("{:>6.1}–{:>6.1} {}", s.start, s.end, s.part.name());

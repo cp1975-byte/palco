@@ -141,8 +141,22 @@ impl PalcoApp {
             ui.ctx().copy_text(song::to_plain_lyrics(&song.text));
             copied = Some(tr("Letra copiada"));
         }
+        // chord sites take charts only through their own page: copy it in
+        // their layout and open that page, to paste it there
+        let mut cifra_club = false;
+        if menu_row(ui, tr("Enviar para o Cifra Club"), "›").on_hover_text(tr("Copia a cifra com os acordes por cima da letra e abre a página do Cifra Club onde se enviam cifras: cole-a lá.")).clicked() {
+            ui.ctx().copy_text(song::to_chords_over_lyrics(&song.text));
+            cifra_club = true;
+        }
         if let Some(c) = copied {
             self.toast(c, now);
+        }
+        if cifra_club {
+            let url = "https://www.cifraclub.com.br/enviar/";
+            if !crate::ime::open_url(url) && !self.shot_mode {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+            }
+            self.toast(tr("Cifra copiada. No Cifra Club, entre na sua conta e cole-a no campo da cifra."), now);
         }
         group_label(ui, tr("Exportar ficheiro"));
         let mut saved: Option<String> = None;

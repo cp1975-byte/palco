@@ -495,7 +495,7 @@ impl PalcoApp {
                 card(ui, |ui| {
                     let mb: u32 = missing.iter().map(|m| m.2).sum();
                     ui.label(RichText::new(tr("Primeiro é preciso descarregar os modelos de IA")).size(16.0).strong().color(Color32::WHITE));
-                    ui.label(RichText::new(crate::tf!("Um separa a voz dos instrumentos e o outro escreve a letra. São cerca de {mb} MB, só uma vez; depois tudo funciona sem internet, neste computador.")).color(DARK_LABEL));
+                    ui.label(RichText::new(crate::tf!("Um separa a voz dos instrumentos, outro escreve a letra e outro reconhece os acordes. São cerca de {mb} MB, só uma vez; depois tudo funciona sem internet, neste computador.")).color(DARK_LABEL));
                     if self.studio.download.is_some() {
                         ui.add(egui::ProgressBar::new(self.studio.dl_progress).show_percentage());
                         if ui.button(tr("Cancelar")).clicked() {
