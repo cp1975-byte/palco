@@ -24,6 +24,8 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 ### 0.5.1
 
 - **Chords on the exact syllable**: the AI Studio now hears where each sung syllable starts in the separated voice, and puts each chord change on the syllable being sung at that moment, also in the middle of a word ("choco[G]latinho").
+- **Better chords in the AI Studio**: the beat is found more reliably (songs with 3+3+2 accents no longer get two thirds of their tempo), and the parts that come back (a chorus) are compared with each other, so every chorus gets the same chords.
+- **A chord is written only where it changes**: a chord still sounding from the end of a line is not written again at the start of the next.
 - **Fixes**: the Windows installer is built with newer tools; the example songs in the tests are invented.
 
 ### 0.5.0
