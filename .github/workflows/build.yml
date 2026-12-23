@@ -1,6 +1,7 @@
 # Checks every change, and builds the Windows installer and the Linux packages.
 # Started by hand (Actions ▸ build ▸ Run workflow) or by a version tag (v1.2.3);
-# a tag also attaches the files to that release.
+# a tag attaches the files to that release, and a hand start can attach the
+# Windows installer to the release it names.
 name: build
 
 on:
@@ -9,6 +10,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Attach the Windows installer to this release (for example v0.5.0); empty = don't"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -70,9 +76,10 @@ jobs:
           name: palco-windows
           path: dist/*.exe
       - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release || github.ref_name }}
           files: dist/*.exe
 
   linux:
