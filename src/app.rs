@@ -598,6 +598,7 @@ impl PalcoApp {
             Some("page2") if shot => app.page = 1,
             Some("fitpage") if shot => app.lib.settings.fit_page = true,
             Some("share") => app.panel = Some(Panel::Share),
+            Some("about") => app.panel = Some(Panel::About),
             Some("playback") => app.panel = Some(Panel::Playback),
             Some("pedals") => app.panel = Some(Panel::Pedals),
             Some("settings") => app.panel = Some(Panel::Utilities),

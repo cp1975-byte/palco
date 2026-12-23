@@ -21,6 +21,10 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.5.5
+
+- **Version in About**: the About screen shows the version of Palco you have.
+
 ### 0.5.4
 
 - **Better chords in the AI Studio**: the chords now come from the [ChordMini](https://github.com/ptnghia-j/ChordMini) chord recognition model (MIT), run on the computer. Repeated choruses get the same chords far more often than before, and you still check where each one goes by dragging it.

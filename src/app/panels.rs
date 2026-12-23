@@ -103,6 +103,8 @@ impl PalcoApp {
             Panel::WebImport => self.web_panel(ui, now),
             Panel::About => {
                 ui.label(RichText::new("Palco").size(26.0).strong());
+                ui.label(RichText::new(crate::tf!("Versão {v}", v = env!("CARGO_PKG_VERSION"))).size(15.0).color(DARK_LABEL));
+                ui.add_space(4.0);
                 ui.label(tr("Caderno de músicas para músicos: cifras, alinhamentos, transposição, capo, metrónomo e rolagem automática."));
                 ui.add_space(8.0);
                 ui.label(RichText::new(tr("As músicas ficam guardadas neste aparelho.")).color(DARK_LABEL));
