@@ -10,7 +10,7 @@ screens and grows into a two-pane style on tablets and desktops.
 
 Also: sheet music (PDF and images) with half-page turns and repeat links, backing tracks, pad,
 drum machine, rehearsal recorder, band link over WiFi (leader and followers), MIDI pedals,
-WebDAV cloud sync, computer–tablet sync over WiFi, an AI Studio on the computer (recording → lyrics sheet with its parts), a lyrics projector for a TV or second screen, stage mode (one section at a
+WebDAV cloud sync, computer–tablet sync over WiFi, an AI Studio on the computer (recording → chord chart, with the chords checked by dragging them), a lyrics projector for a TV or second screen, stage mode (one section at a
 time, with the projector following along), find and replace, CCLI usage report and settings profiles.
 
 | Song | Library | Stage mode | Settings (French) |
@@ -20,6 +20,10 @@ time, with the projector following along), find and replace, CCLI usage report a
 Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer.
 
 ## What's new
+
+### 0.5.3
+
+- **Fix the chords by dragging them**: the AI Studio guesses the chords again, and before the song is created it shows each chord in a box above the lyrics: drag it with the mouse to the right syllable, click a letter to add a chord, or click a chord to delete or change it. The song editor has the same view ("Move chords with the mouse" on the computer, with your finger on phones and tablets).
 
 ### 0.5.2
 
@@ -159,7 +163,7 @@ and Whisper large-v3-turbo (words, run with whisper.cpp). Everything then works 
 Links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and, for YouTube, [Deno](https://deno.com) (both downloaded on first use); only use
 recordings you have the right to use.
 
-    ./target/release/palco --analyse song.mp3 [models folder] [language]   # lyrics sheet without the window
+    ./target/release/palco --analyse song.mp3 [models folder] [language]   # chart without the window
 
 Sync between devices: the computer listens on TCP port 48732 and announces itself on UDP 48730
 (the same beacon port as the band link). The tablet sends its library; the computer merges it with

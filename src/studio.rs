@@ -1925,9 +1925,7 @@ pub fn analyse(mix: &[f32], voice: Option<&[f32]>, rate: u32, words: Vec<Word>) 
         meter: cr.meter,
         downbeat: cr.downbeat,
         key: cr.key,
-        // the chords are still found (the bars and the repeats come from them)
-        // but not written: the guesses were not good enough, the person adds them
-        chords: Vec::new(),
+        chords: cr.spans,
         words,
         sections: Vec::new(),
         chorus_found: false,

@@ -789,7 +789,7 @@ Cancelado	Cancelled	Annulé	Cancelado
 Clique na onda para ouvir a partir daí.	Click the waveform to listen from there.	Cliquez sur l'onde pour écouter à partir de là.	Haga clic en la onda para escuchar desde ahí.
 Clique para escolher outro ficheiro	Click to choose another file	Cliquez pour choisir un autre fichier	Haga clic para elegir otro archivo
 Criar a música	Create the song	Créer le morceau	Crear la canción
-Depois pode corrigir a letra e pôr os acordes no editor, como em qualquer música.	You can then fix the lyrics and add the chords in the editor, as in any song.	Vous pouvez ensuite corriger les paroles et ajouter les accords dans l'éditeur, comme pour toute chanson.	Después puede corregir la letra y poner los acordes en el editor, como en cualquier canción.
+Depois pode corrigir a letra e os acordes no editor, como em qualquer música.	You can then fix the lyrics and chords in the editor, like any song.	Vous pourrez ensuite corriger les paroles et les accords dans l'éditeur, comme pour tout morceau.	Después puede corregir la letra y los acordes en el editor, como en cualquier canción.
 Descarregar modelos ({mb} MB)	Download models ({mb} MB)	Télécharger les modèles ({mb} Mo)	Descargar modelos ({mb} MB)
 Detetar	Detect	Détecter	Detectar
 Espanhol	Spanish	Espagnol	Español
@@ -810,7 +810,7 @@ Não correu bem: {e}	That didn't work: {e}	Cela n'a pas marché : {e}	No ha sali
 Não encontrei um refrão que se repita. Se houver, arraste com o rato sobre a onda nesse sítio e carregue em «Refrão».	I didn't find a chorus that repeats. If there is one, drag over the waveform there and press “Chorus”.	Je n'ai pas trouvé de refrain qui se répète. S'il y en a un, faites glisser la souris sur l'onde à cet endroit et appuyez sur « Refrain ».	No encontré un estribillo que se repita. Si lo hay, arrastre con el ratón sobre la onda en ese lugar y pulse «Estribillo».
 Não foi possível descarregar: {e}	Could not download: {e}	Téléchargement impossible : {e}	No se pudo descargar: {e}
 Não, vou marcá-lo eu	No, I'll mark it myself	Non, je le marque moi-même	No, lo marco yo
-O que acontece: a voz é separada dos instrumentos, a letra é escrita a partir da voz e o tempo sai dos instrumentos. Depois mostro-lhe as partes que encontrei e pergunto-lhe pelo refrão; com o rato marca as partes que faltarem. Os acordes põe-nos depois no editor.	What happens: the voice is separated from the instruments, the lyrics are written from the voice and the tempo comes from the instruments. Then I show you the parts I found and ask about the chorus; mark any missing parts with the mouse. You add the chords afterwards in the editor.	Ce qui se passe : la voix est séparée des instruments, les paroles sont écrites à partir de la voix et le tempo vient des instruments. Ensuite je vous montre les parties trouvées et vous demande le refrain ; marquez à la souris les parties qui manquent. Vous ajoutez les accords ensuite dans l'éditeur.	Qué pasa: la voz se separa de los instrumentos, la letra se escribe a partir de la voz y el tempo sale de los instrumentos. Después le muestro las partes que encontré y le pregunto por el estribillo; con el ratón marca las partes que falten. Los acordes los pone después en el editor.
+O que acontece: a voz é separada dos instrumentos, a letra é escrita a partir da voz, e o tempo, o tom e os acordes saem dos instrumentos. Depois mostro-lhe as partes que encontrei e pergunto-lhe pelo refrão; com o rato marca as partes que faltarem.	What happens: the voice is separated from the instruments, the lyrics are written from the voice, and the tempo, key and chords come from the instruments. Then I show you the parts I found and ask about the chorus; with the mouse you mark any parts still missing.	Ce qui se passe : la voix est séparée des instruments, les paroles sont écrites à partir de la voix, et le tempo, la tonalité et les accords viennent des instruments. Ensuite je vous montre les parties trouvées et je vous demande le refrain ; avec la souris vous marquez les parties manquantes.	Qué ocurre: la voz se separa de los instrumentos, la letra se escribe a partir de la voz, y el tempo, el tono y los acordes salen de los instrumentos. Después le muestro las partes que encontré y le pregunto por el estribillo; con el ratón marca las partes que falten.
 Ouvir	Listen	Écouter	Escuchar
 Ouvir o trecho	Play the stretch	Écouter le passage	Escuchar el fragmento
 Ponte	Bridge	Pont	Puente
@@ -820,11 +820,11 @@ Pré-Refrão	Pre-Chorus	Pré-refrain	Pre-estribillo
 Refrão	Chorus	Refrain	Estribillo
 Sim, é o refrão	Yes, that's the chorus	Oui, c'est le refrain	Sí, es el estribillo
 Solo	Solo	Solo	Solo
-{t} BPM  ·  {m}/4	{t} BPM  ·  {m}/4	{t} BPM  ·  {m}/4	{t} BPM  ·  {m}/4
+Tom {k}  ·  {t} BPM  ·  {m}/4	Key {k}  ·  {t} BPM  ·  {m}/4	Tonalité {k}  ·  {t} BPM  ·  {m}/4	Tono {k}  ·  {t} BPM  ·  {m}/4
 Trecho {a}–{b}: é	Stretch {a}–{b} is	Passage {a}–{b} :	Fragmento {a}–{b}: es
 Um separa a voz dos instrumentos e o outro escreve a letra. São cerca de {mb} MB, só uma vez; depois tudo funciona sem internet, neste computador.	One separates the voice from the instruments and the other writes the lyrics. About {mb} MB, only once; after that everything works offline, on this computer.	L'un sépare la voix des instruments et l'autre écrit les paroles. Environ {mb} Mo, une seule fois ; ensuite tout fonctionne sans internet, sur cet ordinateur.	Uno separa la voz de los instrumentos y el otro escribe la letra. Son unos {mb} MB, solo una vez; después todo funciona sin internet, en este ordenador.
 Verso	Verse	Couplet	Verso
-de uma gravação a uma música com letra	from a recording to a song with lyrics	d'un enregistrement à une chanson avec paroles	de una grabación a una canción con letra
+de uma gravação a uma música com letra e acordes	from a recording to a song with lyrics and chords	d'un enregistrement à un morceau avec paroles et accords	de una grabación a una canción con letra y acordes
 modelo da voz: {e}	voice model: {e}	modèle de voix : {e}	modelo de voz: {e}
 ou clique para escolher um ficheiro	or click to choose a file	ou cliquez pour choisir un fichier	o haga clic para elegir un archivo
 sem voz	no vocals	sans voix	sin voz
@@ -873,7 +873,7 @@ não foi possível buscar o áudio deste endereço	couldn't get the audio from t
 a escrita da letra falhou ({e})	writing down the words failed ({e})	l'écriture des paroles a échoué ({e})	la escritura de la letra falló ({e})
 A descarregar o Deno (o YouTube precisa dele)…	Downloading Deno (YouTube needs it)…	Téléchargement de Deno (YouTube en a besoin)…	Descargando Deno (YouTube lo necesita)…
 Letra (opcional)	Lyrics (optional)	Paroles (facultatif)	Letra (opcional)
-Se tiver a letra certa, cole-a aqui: uma linha por verso e uma linha em branco entre as partes. A app encaixa-a na gravação.	If you have the right lyrics, paste them here: one line per sung line and a blank line between parts. The app fits them to the recording.	Si vous avez les bonnes paroles, collez-les ici : une ligne par vers et une ligne vide entre les parties. L'app les cale sur l'enregistrement.	Si tiene la letra correcta, péguela aquí: una línea por verso y una línea en blanco entre las partes. La app la encaja en la grabación.
+Se tiver a letra certa, cole-a aqui: uma linha por verso e uma linha em branco entre as partes. A app encaixa-a na gravação e põe os acordes por cima.	If you have the right lyrics, paste them here: one line per sung line and a blank line between parts. The app fits them to the recording and puts the chords above.	Si vous avez les bonnes paroles, collez-les ici : une ligne par vers et une ligne vide entre les parties. L'app les cale sur l'enregistrement et place les accords au-dessus.	Si tiene la letra correcta, péguela aquí: una línea por verso y una línea en blanco entre las partes. La app la ajusta a la grabación y pone los acordes encima.
 Letra (a sua)	Lyrics (yours)	Paroles (les vôtres)	Letra (la suya)
 Tem a letra certa? Cole-a aqui	Have the right lyrics? Paste them here	Vous avez les bonnes paroles ? Collez-les ici	¿Tiene la letra correcta? Péguela aquí
 Uma linha por verso e uma linha em branco entre as partes (pode escrever o nome da parte por cima, ex.: «Refrão:»). Cada palavra é encaixada no sítio onde foi cantada.	One line per sung line and a blank line between parts (you can write the part's name above it, e.g. "Chorus:"). Each word is placed where it was sung.	Une ligne par vers et une ligne vide entre les parties (vous pouvez écrire le nom de la partie au-dessus, ex. « Refrain : »). Chaque mot est placé là où il a été chanté.	Una línea por verso y una línea en blanco entre las partes (puede escribir el nombre de la parte encima, p. ej. «Estribillo:»). Cada palabra se coloca donde se cantó.
@@ -899,3 +899,17 @@ Uma cópia completa (músicas, alinhamentos, partituras e faixas) num só fichei
 Restaurar de um ficheiro (Google Drive, Dropbox…)	Restore from a file (Google Drive, Dropbox…)	Restaurer depuis un fichier (Google Drive, Dropbox…)	Restaurar desde un archivo (Google Drive, Dropbox…)
 Guardar cópia de segurança	Save backup	Enregistrer la sauvegarde	Guardar copia de seguridad
 Não foi possível ler a cópia	The backup could not be read	La sauvegarde n'a pas pu être lue	No se pudo leer la copia
+Confira onde ficou cada acorde: arraste-o com o rato para a sílaba onde muda. Pode ouvir a gravação enquanto acerta.	Check where each chord landed: drag it with the mouse to the syllable where it changes. You can listen to the recording while you fix them.	Vérifiez où chaque accord est tombé : faites-le glisser à la souris sur la syllabe où il change. Vous pouvez écouter l'enregistrement pendant ce temps.	Compruebe dónde quedó cada acorde: arrástrelo con el ratón a la sílaba donde cambia. Puede escuchar la grabación mientras lo corrige.
+Está certo, criar a música	It's right, create the song	C'est bon, créer la chanson	Está bien, crear la canción
+Voltar	Back	Retour	Volver
+Parar	Stop	Arrêter	Parar
+Arraste um acorde para o mudar de sítio. Toque numa letra para pôr um acorde, ou num acorde para o apagar ou trocar.	Drag a chord to move it. Touch a letter to put a chord there, or a chord to delete or change it.	Faites glisser un accord pour le déplacer. Touchez une lettre pour y mettre un accord, ou un accord pour le supprimer ou le changer.	Arrastre un acorde para moverlo. Toque una letra para poner un acorde, o un acorde para borrarlo o cambiarlo.
+Acorde {c}:	Chord {c}:	Accord {c} :	Acorde {c}:
+ou trocar por:	or change to:	ou changer pour :	o cambiar por:
+Pôr um acorde aqui:	Put a chord here:	Mettre un accord ici :	Poner un acorde aquí:
+outro, ex.: Bm7	another, e.g. Bm7	autre, ex. : Bm7	otro, ej.: Bm7
+Escrever o texto	Edit the text	Modifier le texte	Editar el texto
+Mover acordes com o dedo	Move chords with your finger	Déplacer les accords du doigt	Mover acordes con el dedo
+Arraste cada acorde para a sílaba certa	Drag each chord to the right syllable	Faites glisser chaque accord sur la bonne syllabe	Arrastre cada acorde a la sílaba correcta
+Arraste um acorde com o rato para o mudar de sítio. Clique numa letra para pôr um acorde, ou num acorde para o apagar ou trocar.	Drag a chord with the mouse to move it. Click a letter to put a chord there, or a chord to delete or change it.	Faites glisser un accord à la souris pour le déplacer. Cliquez sur une lettre pour y mettre un accord, ou sur un accord pour le supprimer ou le changer.	Arrastre un acorde con el ratón para moverlo. Haga clic en una letra para poner un acorde, o en un acorde para borrarlo o cambiarlo.
+Mover acordes com o rato	Move chords with the mouse	Déplacer les accords à la souris	Mover acordes con el ratón

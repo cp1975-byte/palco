@@ -2,6 +2,7 @@
 //! The menubar panels live in `app/panels.rs`.
 
 mod backup;
+mod chordmove;
 mod connect;
 mod extras;
 mod media;
@@ -143,6 +144,8 @@ pub struct PalcoApp {
     set_view: Option<usize>,
     new_set_name: String,
     editor_text: String,
+    /// the editor shows the chords as boxes to drag instead of the text
+    editor_drag: bool,
     editor_song: Option<u64>,
     import_text: String,
     import_convert: bool,
@@ -369,6 +372,7 @@ impl PalcoApp {
             set_view: None,
             new_set_name: String::new(),
             editor_text: String::new(),
+            editor_drag: false,
             editor_song: None,
             import_text: String::new(),
             import_convert: true,
@@ -632,6 +636,10 @@ impl PalcoApp {
                 app.open_studio((!rec.is_empty()).then(|| std::path::PathBuf::from(rec)));
                 if !mix.is_empty() {
                     app.studio_show(crate::studio::analyse(&mix, Some(&voice), 44_100, words));
+                    // PALCO_STUDIO_PLACE: straight to the chord check
+                    if std::env::var_os("PALCO_STUDIO_PLACE").is_some() {
+                        app.studio_check_chords();
+                    }
                 }
             }
             Some("stage") | Some("stage2") => {
@@ -653,9 +661,10 @@ impl PalcoApp {
             Some("restore") => app.panel = Some(Panel::Restore),
             Some("web") => app.panel = Some(Panel::WebImport),
             Some("drawing") => app.drawing = true,
-            Some("editor") => {
+            Some("editor") | Some("editordrag") => {
                 let c = app.current;
                 app.begin_edit(c);
+                app.editor_drag = launch.open.as_deref() == Some("editordrag");
             }
             Some("practice") => {
                 if let Some(id) = app.lib.songs.iter().find(|s| s.text.starts_with("Canção")).map(|s| s.id) {
