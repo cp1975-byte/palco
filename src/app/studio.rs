@@ -1,6 +1,6 @@
-//! Estúdio IA (computer): a recording in, a chord chart out. The person
+//! Estúdio IA (computer): a recording in, a lyrics sheet out (the chords the person adds). The person
 //! drops or chooses an MP3/WAV; the engine separates the voice, writes the
-//! words, finds tempo, key, chords and a guess at the parts. Then the app
+//! words, finds tempo and a guess at the parts (no chords: the guesses were not good enough). Then the app
 //! asks about the chorus and the person marks the parts by dragging over the
 //! waveform with the mouse. "Criar a música" adds the chart (and the
 //! recording as its backing track) to the library.
@@ -392,7 +392,7 @@ impl PalcoApp {
         egui::CentralPanel::default().frame(Frame::default().fill(WINDOW_BG).inner_margin(egui::Margin::same(18))).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(tr("Estúdio IA")).size(24.0).strong().color(Color32::WHITE));
-                ui.label(RichText::new(tr("de uma gravação a uma música com letra e acordes")).size(14.0).color(DARK_LABEL));
+                ui.label(RichText::new(tr("de uma gravação a uma música com letra")).size(14.0).color(DARK_LABEL));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new(RichText::new(tr("Fechar")).size(15.0)).min_size(vec2(90.0, 34.0))).clicked() {
                         if let Some(c) = &self.studio.cancel {
@@ -484,7 +484,7 @@ impl PalcoApp {
                 } else {
                     ui.label(tr("Letra (opcional)"));
                 }
-                ui.add(egui::TextEdit::multiline(&mut self.studio.lyrics).hint_text(tr("Se tiver a letra certa, cole-a aqui: uma linha por verso e uma linha em branco entre as partes. A app encaixa-a na gravação e põe os acordes por cima.")).desired_rows(5).desired_width(620.0));
+                ui.add(egui::TextEdit::multiline(&mut self.studio.lyrics).hint_text(tr("Se tiver a letra certa, cole-a aqui: uma linha por verso e uma linha em branco entre as partes. A app encaixa-a na gravação.")).desired_rows(5).desired_width(620.0));
                 ui.add_space(8.0);
             }
             if let Some(e) = &self.studio.error {
@@ -513,7 +513,7 @@ impl PalcoApp {
                 self.studio_start(now);
             }
             ui.add_space(14.0);
-            ui.label(RichText::new(tr("O que acontece: a voz é separada dos instrumentos, a letra é escrita a partir da voz, e o tempo, o tom e os acordes saem dos instrumentos. Depois mostro-lhe as partes que encontrei e pergunto-lhe pelo refrão; com o rato marca as partes que faltarem.")).size(13.0).color(DARK_LABEL));
+            ui.label(RichText::new(tr("O que acontece: a voz é separada dos instrumentos, a letra é escrita a partir da voz e o tempo sai dos instrumentos. Depois mostro-lhe as partes que encontrei e pergunto-lhe pelo refrão; com o rato marca as partes que faltarem. Os acordes põe-nos depois no editor.")).size(13.0).color(DARK_LABEL));
         });
     }
 
@@ -545,7 +545,7 @@ impl PalcoApp {
             ui.label(tr("Artista"));
             ui.add(egui::TextEdit::singleline(&mut self.studio.artist).desired_width(200.0));
             ui.add_space(12.0);
-            ui.label(RichText::new(crate::tf!("Tom {k}  ·  {t} BPM  ·  {m}/4", k = studio::key_name(a.key), t = a.tempo.round() as i32, m = a.meter)).size(15.0).color(APP_COLOR));
+            ui.label(RichText::new(crate::tf!("{t} BPM  ·  {m}/4", t = a.tempo.round() as i32, m = a.meter)).size(15.0).color(APP_COLOR));
         });
         ui.add_space(6.0);
         // the question
@@ -588,8 +588,7 @@ impl PalcoApp {
         let p = ui.painter_at(r);
         p.rect_filled(r, CornerRadius::same(8), Color32::from_rgb(0x1B, 0x1B, 0x1D));
         let band = Rect::from_min_size(r.min, vec2(w, 30.0));
-        let chord_row = Rect::from_min_size(pos2(r.left(), band.bottom()), vec2(w, 22.0));
-        let wave = Rect::from_min_max(pos2(r.left(), chord_row.bottom() + 4.0), pos2(r.right(), r.bottom() - 18.0));
+        let wave = Rect::from_min_max(pos2(r.left(), band.bottom() + 4.0), pos2(r.right(), r.bottom() - 18.0));
         let x_of = |t: f32| r.left() + t / dur * w;
         let t_of = |x: f32| ((x - r.left()) / w * dur).clamp(0.0, dur);
         // parts
@@ -599,16 +598,6 @@ impl PalcoApp {
             p.rect_filled(rr.shrink2(vec2(1.0, 2.0)), CornerRadius::same(5), part_color(s.part));
             p.with_clip_rect(rr.shrink(3.0)).text(pos2(rr.left() + 6.0, rr.center().y), Align2::LEFT_CENTER, &titles[i], FontId::proportional(13.0), Color32::BLACK);
             p.rect_filled(Rect::from_min_max(pos2(rr.left(), wave.top()), pos2(rr.right(), wave.bottom())), CornerRadius::ZERO, part_color(s.part).gamma_multiply(0.12));
-        }
-        // chords
-        let mut last_x = f32::MIN;
-        for c in &a.chords {
-            let x = x_of(c.start);
-            p.line_segment([pos2(x, chord_row.top() + 2.0), pos2(x, wave.bottom())], Stroke::new(1.0_f32, Color32::from_white_alpha(18)));
-            if x - last_x > 26.0 {
-                p.text(pos2(x + 2.0, chord_row.center().y), Align2::LEFT_CENTER, studio::chord_name(c, a.key), FontId::proportional(12.0), Color32::from_rgb(0x9F, 0xE8, 0xDF));
-                last_x = x;
-            }
         }
         // waveform and voice
         let mid = wave.center().y;
@@ -760,7 +749,7 @@ impl PalcoApp {
                 self.studio.path = None;
                 keep = false;
             }
-            ui.label(RichText::new(tr("Depois pode corrigir a letra e os acordes no editor, como em qualquer música.")).size(12.0).color(DARK_LABEL));
+            ui.label(RichText::new(tr("Depois pode corrigir a letra e pôr os acordes no editor, como em qualquer música.")).size(12.0).color(DARK_LABEL));
         });
         ui.add_space(6.0);
         egui::ScrollArea::vertical().id_salt("studio_chart").show(ui, |ui| {
