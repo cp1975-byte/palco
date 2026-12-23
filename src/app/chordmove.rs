@@ -251,9 +251,14 @@ pub(crate) fn editor(ui: &mut Ui, id: &str, text: &mut String, dark: bool) -> bo
                     let left = x.max(next_free);
                     let chip = Rect::from_min_size(pos2(left, rect.top() + 1.0), vec2(tw + 14.0, 25.0));
                     next_free = chip.right() + 3.0;
+                    #[cfg(test)]
+                    ui.data_mut(|d| d.get_temp_mut_or_default::<Vec<(usize, usize, Rect)>>(Id::new("test-chips")).push((li, k, chip)));
                     let resp = ui.interact(chip, drag_id.with((li, k)), Sense::click_and_drag());
                     if resp.drag_started() {
-                        let grab = resp.interact_pointer_pos().map(|p| chip.min - p).unwrap_or_default();
+                        // measured from where the button went down (the drag only
+                        // starts after the mouse has moved a little)
+                        let from = ui.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos());
+                        let grab = from.map(|p| chip.min - p).unwrap_or_default();
                         dragging = Some((li, k, grab));
                     }
                     if resp.clicked() {
@@ -278,6 +283,11 @@ pub(crate) fn editor(ui: &mut Ui, id: &str, text: &mut String, dark: bool) -> bo
                     }
                     ui.painter().text(chip.center(), Align2::CENTER_CENTER, cname, chord_font.clone(), Color32::WHITE);
                 }
+                #[cfg(test)]
+                {
+                    let xs: Vec<f32> = (0..=words.chars().count()).map(|i| origin.x + galley.pos_from_ccursor(CCursor::new(i)).min.x).collect();
+                    ui.data_mut(|d| d.get_temp_mut_or_default::<Vec<(usize, f32, Vec<f32>)>>(Id::new("test-letters")).push((li, origin.y, xs)));
+                }
                 placed.push((li, rect, origin, galley));
             }
         }
@@ -288,7 +298,7 @@ pub(crate) fn editor(ui: &mut Ui, id: &str, text: &mut String, dark: bool) -> bo
             if let Some((_, name)) = chords.get(k) {
                 let anchor = p + grab;
                 if let Some((_, _, origin, galley)) = target(&placed, anchor) {
-                    let c = galley.cursor_from_pos(anchor - origin);
+                    let c = galley.cursor_from_pos(vec2(anchor.x - origin.x, galley.size().y / 2.0));
                     let x = origin.x + galley.pos_from_cursor(&c).min.x;
                     ui.painter().line_segment([pos2(x, origin.y - 2.0), pos2(x, origin.y + galley.size().y)], Stroke::new(2.5_f32, Color32::from_rgb(0xF0, 0x8A, 0x24)));
                 }
@@ -313,7 +323,7 @@ pub(crate) fn editor(ui: &mut Ui, id: &str, text: &mut String, dark: bool) -> bo
     }
     if let Some((li, k, anchor)) = drop {
         if let Some((to, _, origin, galley)) = target(&placed, anchor) {
-            let at = galley.cursor_from_pos(anchor - origin).ccursor.index;
+            let at = galley.cursor_from_pos(vec2(anchor.x - origin.x, galley.size().y / 2.0)).ccursor.index;
             move_chord(&mut lines, li, k, to, at);
             changed = true;
             sel = None;
@@ -360,6 +370,64 @@ fn target(placed: &[(usize, Rect, Pos2, std::sync::Arc<egui::Galley>)], p: Pos2)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The editor in a window-less frame, with the mouse events given.
+    fn frame(ctx: &egui::Context, text: &mut String, t: f64, events: Vec<egui::Event>) -> bool {
+        ctx.data_mut(|d| {
+            d.remove::<Vec<(usize, usize, Rect)>>(Id::new("test-chips"));
+            d.remove::<Vec<(usize, f32, Vec<f32>)>>(Id::new("test-letters"));
+        });
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))), time: Some(t), events, ..Default::default() };
+        let mut changed = false;
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                changed |= editor(ui, "t", text, false);
+            });
+        });
+        changed
+    }
+
+    fn press(p: Pos2, down: bool) -> egui::Event {
+        egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() }
+    }
+
+    #[test]
+    fn a_chord_is_dragged_with_the_mouse_to_another_syllable() {
+        let ctx = egui::Context::default();
+        let mut text = "Song\n\nVerse:\n[C]Hello my [G]friend\nGoodbye now".to_string();
+        frame(&ctx, &mut text, 0.0, vec![]);
+        frame(&ctx, &mut text, 0.1, vec![]);
+        let chips: Vec<(usize, usize, Rect)> = ctx.data(|d| d.get_temp(Id::new("test-chips"))).unwrap();
+        let letters: Vec<(usize, f32, Vec<f32>)> = ctx.data(|d| d.get_temp(Id::new("test-letters"))).unwrap();
+        let g = chips.iter().find(|c| c.0 == 3 && c.1 == 1).expect("the G box").2;
+        let next = letters.iter().find(|l| l.0 == 4).expect("the next line");
+        // grab G by its middle, drop its left edge on the "b" of "Goodbye"
+        let grab = g.center();
+        let to = pos2(next.2[4] + (grab.x - g.left()), next.1 - 28.0 + (grab.y - g.top()));
+        let mut t = 0.2;
+        frame(&ctx, &mut text, t, vec![egui::Event::PointerMoved(grab)]);
+        t += 0.05;
+        frame(&ctx, &mut text, t, vec![press(grab, true)]);
+        for k in 1..=10 {
+            t += 0.03;
+            let p = grab + (to - grab) * (k as f32 / 10.0);
+            frame(&ctx, &mut text, t, vec![egui::Event::PointerMoved(p)]);
+        }
+        t += 0.05;
+        let changed = frame(&ctx, &mut text, t, vec![press(to, false)]);
+        assert!(changed, "{text}");
+        assert_eq!(text, "Song\n\nVerse:\n[C]Hello my friend\nGood[G]bye now");
+        // a click on a letter, then on the song's C, puts a C there
+        frame(&ctx, &mut text, t + 0.5, vec![]);
+        let letters: Vec<(usize, f32, Vec<f32>)> = ctx.data(|d| d.get_temp(Id::new("test-letters"))).unwrap();
+        let line = letters.iter().find(|l| l.0 == 3).unwrap();
+        let at = pos2((line.2[6] + line.2[7]) / 2.0 - 3.0, line.1 + 10.0);
+        t += 1.0;
+        frame(&ctx, &mut text, t, vec![egui::Event::PointerMoved(at), press(at, true)]);
+        frame(&ctx, &mut text, t + 0.05, vec![press(at, false)]);
+        let sel: Option<(usize, usize, bool)> = ctx.data(|d| d.get_temp(Id::new(("chordmove", "t")).with("sel")));
+        assert_eq!(sel, Some((3, 6, false)), "the letter 'm' is picked");
+    }
 
     #[test]
     fn chords_move_to_another_letter_and_line() {
