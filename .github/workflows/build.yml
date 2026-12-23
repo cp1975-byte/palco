@@ -38,7 +38,7 @@ jobs:
 
   windows:
     if: github.event_name != 'pull_request'
-    runs-on: windows-2022
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -50,6 +50,11 @@ jobs:
           cache: true
           stripdown: true
       - uses: Swatinem/rust-cache@v2
+      # the ONNX Runtime library is built with the newest Visual C++, so the
+      # runner's C++ tools must be at least as new (shown here for the log)
+      - name: C++ tools
+        shell: pwsh
+        run: Get-ChildItem "C:\Program Files*\Microsoft Visual Studio\*\*\VC\Tools\MSVC" -Directory -ErrorAction SilentlyContinue | Select-Object FullName
       - name: Build
         shell: pwsh
         run: |
