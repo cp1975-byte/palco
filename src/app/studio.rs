@@ -53,6 +53,8 @@ pub(crate) struct StudioState {
     zoom: f32,
     view_t0: f32,
     selection: Option<(f32, f32)>,
+    /// the name being typed for a new kind of part
+    new_part: String,
     note: Option<String>,
     player: Option<crate::player::Player>,
     picker: Option<Receiver<Option<PathBuf>>>,
@@ -176,7 +178,9 @@ pub fn clean_video_title(t: &str) -> String {
 
 /// Lay the right lyrics over the words heard and find the parts again.
 fn use_lyrics(a: &mut Analysis, heard: &[studio::Word], lyrics: &str) {
-    a.words = if lyrics.trim().is_empty() { heard.to_vec() } else { studio::fit_lyrics(heard, lyrics) };
+    // the lyrics laid on what was heard, each syllable where the voice sings it
+    a.words = if lyrics.trim().is_empty() { heard.to_vec() } else { studio::fit_lyrics_on(heard, lyrics, &a.onsets) };
+    studio::settle_on_voice(&mut a.words, &a.onsets);
     let (secs, found) = studio::find_sections(a);
     a.sections = secs;
     a.chorus_found = found;
@@ -597,7 +601,7 @@ impl PalcoApp {
     /// Go to the chord check with the chart as it is now.
     pub(super) fn studio_check_chords(&mut self) {
         if let Some(a) = &self.studio.result {
-            self.studio.placing = Some(studio::chart(a, &self.studio.title, &self.studio.artist, |p| tr(p.name()).to_string()));
+            self.studio.placing = Some(studio::chart(a, &self.studio.title, &self.studio.artist, |p| p.title(&a.part_names, |n| tr(n).to_string())));
             self.studio.place_hist.clear();
         }
     }
@@ -620,7 +624,7 @@ impl PalcoApp {
         let x_of = |t: f32| v.x_of(t);
         let t_of = |x: f32| v.t_of(x);
         // parts
-        let titles = studio::section_titles(&a.sections, |p| tr(p.name()).to_string());
+        let titles = studio::section_titles(&a.sections, |p| p.title(&a.part_names, |n| tr(n).to_string()));
         for (i, s) in a.sections.iter().enumerate() {
             let rr = Rect::from_min_max(pos2(x_of(s.start), band.top()), pos2(x_of(s.end), band.bottom()));
             p.rect_filled(rr.shrink2(vec2(1.0, 2.0)), CornerRadius::same(5), part_color(s.part));
@@ -963,6 +967,16 @@ impl PalcoApp {
             ui.add_space(12.0);
             zoom_buttons(ui, &v, &mut new_zoom, &mut new_t0);
             ui.add_space(12.0);
+            // a new part: two bars from where the song is (or what is shown),
+            // to say what it is and stretch by dragging its edges
+            if ui.button(tr("+ Nova parte")).on_hover_text(tr("Escolhe dois compassos a partir de onde a música vai; diga que parte é (ou dê-lhe um nome) e depois arraste as bordas")).clicked() {
+                let bar = if a.tempo > 0.0 { 60.0 / a.tempo * a.meter.max(1) as f32 } else { 2.0 };
+                let from = snap(pos.unwrap_or(v.t0 + v.vd * 0.25).clamp(0.0, (dur - bar).max(0.0)));
+                let to = snap((from + 2.0 * bar).min(dur));
+                self.studio.selection = Some((from, to));
+                self.studio.note = Some(tr("Escolhido um trecho de dois compassos: diga em baixo que parte é. Também pode arrastar sobre a onda para escolher outro trecho.").into());
+            }
+            ui.add_space(8.0);
             let mut cur = (a.sections.clone(), a.words.clone());
             if self.studio.parts_hist.buttons(ui, &mut cur) {
                 (a.sections, a.words) = cur;
@@ -977,8 +991,11 @@ impl PalcoApp {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(crate::tf!("Trecho {a}–{b}: é", a = mmss(s), b = mmss(e))).size(15.0).color(Color32::WHITE));
-                for part in Part::ALL {
-                    let b = egui::Button::new(RichText::new(tr(part.name())).size(14.0).color(Color32::BLACK)).fill(part_color(part)).min_size(vec2(70.0, 30.0));
+                // the usual parts, then the ones the person named
+                let kinds: Vec<Part> = Part::ALL.iter().copied().chain((0..a.part_names.len()).map(|i| Part::Custom(i as u8))).collect();
+                for part in kinds {
+                    let label = part.title(&a.part_names, |n| tr(n).to_string());
+                    let b = egui::Button::new(RichText::new(label).size(14.0).color(Color32::BLACK)).fill(part_color(part)).min_size(vec2(70.0, 30.0));
                     if ui.add(b).clicked() {
                         // only the stretch chosen changes; the other places where the
                         // part seems to come back are offered, not marked
@@ -997,6 +1014,23 @@ impl PalcoApp {
                         self.studio.note = None;
                         self.studio.selection = None;
                     }
+                }
+                // a part of a kind not on the list ("Interlúdio", "Rap"…)
+                ui.add(egui::TextEdit::singleline(&mut self.studio.new_part).hint_text(tr("Outra parte…")).desired_width(120.0));
+                let name = self.studio.new_part.trim().to_string();
+                if ui.add_enabled(!name.is_empty() && a.part_names.len() < 40, egui::Button::new(tr("Marcar com este nome"))).clicked() {
+                    let i = match a.part_names.iter().position(|n| n.to_lowercase() == name.to_lowercase()) {
+                        Some(i) => i,
+                        None => {
+                            a.part_names.push(name.clone());
+                            a.part_names.len() - 1
+                        }
+                    };
+                    studio::set_part(&mut a.sections, s, e, Part::Custom(i as u8));
+                    self.studio.new_part.clear();
+                    self.studio.offer = None;
+                    self.studio.selection = None;
+                    self.studio.note = None;
                 }
                 if ui.button(tr("Ouvir o trecho")).clicked() {
                     self.studio_play(Some(s));
@@ -1054,7 +1088,7 @@ impl PalcoApp {
         });
         ui.add_space(6.0);
         // the chart as it will be
-        let text = studio::chart(&a, &self.studio.title, &self.studio.artist, |p| tr(p.name()).to_string());
+        let text = studio::chart(&a, &self.studio.title, &self.studio.artist, |p| p.title(&a.part_names, |n| tr(n).to_string()));
         let mut keep = true;
         ui.horizontal(|ui| {
             if primary_button(ui, tr("Criar a música"), APP_COLOR) {

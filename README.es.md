@@ -23,6 +23,14 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.6.0
+
+- **Partes nuevas con sus propios nombres** en el Estudio AI: "+ Nueva parte" marca dos compases desde donde está; además de los tipos habituales, escriba un nombre ("Interludio", "Rap"…) y márquelo. Cada nombre tiene su color y es el título en el cifrado.
+- **Mejor estribillo, preestribillo y puente**: el Estudio AI usa ahora lo que se repite en las palabras y en la secuencia de acordes para distinguir el estribillo de las líneas que llevan a él (preestribillo) y de las que vienen después (puente).
+- **Acordes a tiempo**: con el modelo ChordMini, los acordes ya no se llevan a las barras de compás, lo que hacía que algunos cambiaran un acorde antes.
+- **Palabras en las sílabas cantadas**: cada palabra empieza en la sílaba oída en la voz separada; las palabras de la letra que no se oyeron van donde la voz las canta.
+- **Letras que dan el estribillo una sola vez**: la letra de la descripción de un vídeo (o pegada) que escribe cada estribillo una sola vez se pone ahora en todas las veces que se canta, las líneas mal oídas reciben las palabras correctas y las líneas que faltan en la letra quedan como se oyeron. Las letras con nombres de partes ("Estribillo:") conservan esas partes.
+
 ### 0.5.9
 
 - **Elegir qué repertorios importar**: cuando una copia (SongbookPro, OnSong, OpenSong) tiene varios repertorios, una ventana los muestra todos marcados, con sus primeras canciones; importe todos, solo los que marque, o ninguno. Cada repertorio conserva sus canciones en el orden que tenían, y todas las canciones quedan en la biblioteca.

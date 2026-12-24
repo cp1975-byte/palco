@@ -23,6 +23,14 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.6.0
+
+- **New parts with your own names** in the AI Studio: "+ New part" marks two bars from where you are; besides the usual kinds, type a name ("Interlude", "Rap"…) and mark it. Each name gets its own colour and is the heading in the chart.
+- **Better chorus, pre-chorus and bridge**: the AI Studio now uses what repeats in the words and in the chord sequence to tell the chorus from the lines that lead into it (pre-chorus) and the ones that come after it (bridge).
+- **Chords on time**: with the ChordMini model, chords are no longer pulled onto bar lines, which made some change a chord early.
+- **Words on the sung syllables**: each word starts on the syllable heard in the separated voice; lyric words that were not heard go where the voice sings them.
+- **Lyrics that give the chorus once**: lyrics from a video's description (or pasted) that write each chorus only once are now laid over every time it is sung, misheard lines get the right words, and lines the lyrics lack stay as heard. Lyrics with part names ("Chorus:") keep those parts.
+
 ### 0.5.9
 
 - **Choose which sets to import**: when a backup (SongbookPro, OnSong, OpenSong) has several sets, a window lists them all ticked, with their first songs; import them all, only the ones you tick, or none. Each set keeps its songs in the order they had, and every song stays in the library.

@@ -23,6 +23,14 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.6.0
+
+- **Partes novas com nomes seus** no Estúdio AI: "+ Nova parte" marca dois compassos a partir de onde está; além dos tipos habituais, escreva um nome ("Interlúdio", "Rap"…) e marque-o. Cada nome tem a sua cor e é o título na cifra.
+- **Refrão, pré-refrão e ponte melhores**: o Estúdio AI usa agora o que se repete nas palavras e na sequência de acordes para distinguir o refrão das linhas que levam a ele (pré-refrão) e das que vêm depois (ponte).
+- **Acordes a tempo**: com o modelo ChordMini, os acordes já não são puxados para as barras de compasso, o que fazia alguns mudarem um acorde antes.
+- **Palavras nas sílabas cantadas**: cada palavra começa na sílaba ouvida na voz separada; as palavras da letra que não foram ouvidas vão para onde a voz as canta.
+- **Letras que dão o refrão uma só vez**: a letra da descrição de um vídeo (ou colada) que escreve cada refrão só uma vez é agora posta em todas as vezes que é cantado, as linhas mal ouvidas ficam com as palavras certas e as linhas que faltam na letra ficam como foram ouvidas. Letras com nomes de partes ("Refrão:") mantêm essas partes.
+
 ### 0.5.9
 
 - **Escolher que alinhamentos importar**: quando uma cópia (SongbookPro, OnSong, OpenSong) tem vários alinhamentos, uma janela mostra-os todos assinalados, com as primeiras músicas de cada um; importe todos, só os que assinalar, ou nenhum. Cada alinhamento mantém as músicas pela ordem que tinham, e todas as músicas ficam na biblioteca.

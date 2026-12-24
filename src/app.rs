@@ -3544,9 +3544,11 @@ impl eframe::App for PalcoApp {
                 }
             }
         }
-        // PALCO_SHOT_TEXT="Em|x": typed at frame 90, after the first click ("|" is Enter)
+        // PALCO_SHOT_TEXT="Em|x": typed at frame 90, after the first click ("|" is
+        // Enter); PALCO_SHOT_TEXT_AT=frame for another moment
         if let Ok(t) = std::env::var("PALCO_SHOT_TEXT") {
-            if self.frame_no == 90 {
+            let at = std::env::var("PALCO_SHOT_TEXT_AT").ok().and_then(|f| f.parse().ok()).unwrap_or(90);
+            if self.frame_no == at {
                 for (i, part) in t.split('|').enumerate() {
                     if i > 0 {
                         for pressed in [true, false] {
