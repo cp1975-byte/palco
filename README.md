@@ -1,5 +1,7 @@
 # Palco
 
+**English** · [Português (Portugal)](README.pt-PT.md) · [Español](README.es.md)
+
 Open-source songbook for musicians, for Android, desktop (Linux, Windows, macOS) and — with a Mac
 to build it — iPhone. Chord charts (ChordPro and other chord-over-lyrics text), sets, transpose, capo,
 transposing instruments, chord styles, metronome (flashing + click sound), chromatic tuner
