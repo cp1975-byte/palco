@@ -21,6 +21,10 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.5.7
+
+- **Touch the key to change it**: in the song view the key at the top ("Key of G") is underlined; touch it and a small box opens with −/+ and the 12 keys, and the chords change at once.
+
 ### 0.5.6
 
 - **AI Studio chords really come from ChordMini now**: in 0.5.4 and 0.5.5 the chord model could not start after the voice model (only one AI engine may be opened per run), so the old guessing was used without warning. Now all models share one engine, and a second analysis in the same session works too.

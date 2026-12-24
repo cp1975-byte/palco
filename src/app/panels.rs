@@ -664,31 +664,14 @@ impl PalcoApp {
         }
     }
 
-    fn key_tab(&mut self, ui: &mut Ui) {
-        let w = ui.available_width();
-        let Some(song) = self.current_song() else {
-            ui.label(RichText::new(tr("Abra uma música para mudar o tom.")).color(EMPTY_TEXT));
-            return;
-        };
+    /// The key now (big), − / + a half step, and the twelve keys to pick
+    /// from (the song's own key first); used in Style ▸ Key and when the key
+    /// in the song's header is touched.
+    pub(super) fn key_choice(&mut self, ui: &mut Ui) {
+        let Some(song) = self.current_song() else { return };
         let meta = song::parse(&song.text).meta;
         let pref = self.lib.settings.enharmonic;
         let semis = self.song_transpose(&song);
-        group_label(ui, tr("Transpor"));
-        // SongbookPro: a song can have its own key inside a set
-        let in_set = self.active_set.filter(|si| self.lib.sets.get(*si).map(|s| s.songs.contains(&song.id)).unwrap_or(false));
-        if let Some(si) = in_set {
-            let mut own = self.set_key_override().is_some();
-            let name = self.lib.sets[si].name.clone();
-            if ui.checkbox(&mut own, crate::tf!("Tom só neste alinhamento ({name})")).changed() {
-                if own {
-                    self.lib.sets[si].keys.insert(song.id, song.transpose);
-                } else {
-                    self.lib.sets[si].keys.remove(&song.id);
-                }
-                self.dirty = true;
-            }
-        }
-        card(ui, |ui| {
             let orig = meta.key.clone().unwrap_or_else(|| "?".into());
             let now_key = meta.key.as_deref().map(|k| song::transpose_key(k, semis, pref)).unwrap_or_else(|| "?".into());
             ui.horizontal(|ui| {
@@ -724,6 +707,33 @@ impl PalcoApp {
                     }
                 });
             }
+    }
+
+    fn key_tab(&mut self, ui: &mut Ui) {
+        let w = ui.available_width();
+        let Some(song) = self.current_song() else {
+            ui.label(RichText::new(tr("Abra uma música para mudar o tom.")).color(EMPTY_TEXT));
+            return;
+        };
+        let meta = song::parse(&song.text).meta;
+        let pref = self.lib.settings.enharmonic;
+        group_label(ui, tr("Transpor"));
+        // SongbookPro: a song can have its own key inside a set
+        let in_set = self.active_set.filter(|si| self.lib.sets.get(*si).map(|s| s.songs.contains(&song.id)).unwrap_or(false));
+        if let Some(si) = in_set {
+            let mut own = self.set_key_override().is_some();
+            let name = self.lib.sets[si].name.clone();
+            if ui.checkbox(&mut own, crate::tf!("Tom só neste alinhamento ({name})")).changed() {
+                if own {
+                    self.lib.sets[si].keys.insert(song.id, song.transpose);
+                } else {
+                    self.lib.sets[si].keys.remove(&song.id);
+                }
+                self.dirty = true;
+            }
+        }
+        card(ui, |ui| {
+            self.key_choice(ui);
             ui.horizontal(|ui| {
                 if ui.button(tr("Repor")).clicked() {
                     self.set_current_transpose(0);
