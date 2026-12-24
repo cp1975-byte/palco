@@ -5,6 +5,7 @@ mod backup;
 mod chordmove;
 mod connect;
 mod extras;
+mod history;
 mod media;
 mod panels;
 mod pcsync;
@@ -146,6 +147,8 @@ pub struct PalcoApp {
     editor_text: String,
     /// the editor shows the chords as boxes to drag instead of the text
     editor_drag: bool,
+    /// undo/redo in the song editor
+    editor_hist: history::History<String>,
     editor_song: Option<u64>,
     import_text: String,
     import_convert: bool,
@@ -375,6 +378,7 @@ impl PalcoApp {
             new_set_name: String::new(),
             editor_text: String::new(),
             editor_drag: false,
+            editor_hist: Default::default(),
             editor_song: None,
             import_text: String::new(),
             import_convert: true,
@@ -3421,6 +3425,63 @@ impl PalcoApp {
 }
 
 impl eframe::App for PalcoApp {
+    /// Screenshot checks only: PALCO_SHOT_DRAG="x1,y1,x2,y2" (points) drags the
+    /// mouse from one place to the other before the picture is taken.
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if self.screenshot.is_none() {
+            return;
+        }
+        // PALCO_SHOT_WHEEL="x,y,dy": a turn of the mouse wheel there first
+        if let Some(v) = std::env::var("PALCO_SHOT_WHEEL").ok().map(|s| s.split(',').filter_map(|x| x.trim().parse::<f32>().ok()).collect::<Vec<f32>>()).filter(|v| v.len() == 3) {
+            match self.frame_no {
+                40 => raw.events.push(Event::PointerMoved(pos2(v[0], v[1]))),
+                41 => raw.events.push(Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, v[2]), modifiers: Default::default() }),
+                _ => {}
+            }
+        }
+        // PALCO_SHOT_CLICKS="x,y;x,y…": clicks at frames 84, 94, 104…
+        if let Ok(list) = std::env::var("PALCO_SHOT_CLICKS") {
+            for (n, c) in list.split(';').enumerate() {
+                let v: Vec<f32> = c.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                if v.len() != 2 {
+                    continue;
+                }
+                let (p, f0) = (pos2(v[0], v[1]), 84 + 10 * n as u64);
+                let button = |pressed| Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+                if self.frame_no == f0 {
+                    raw.events.push(Event::PointerMoved(p));
+                    raw.events.push(button(true));
+                } else if self.frame_no == f0 + 1 {
+                    raw.events.push(button(false));
+                }
+            }
+        }
+        // PALCO_SHOT_CTRL="Z": Ctrl (⌘) and that key at frame 100; PALCO_SHOT_KEY: a key alone
+        for (var, modifiers) in [("PALCO_SHOT_CTRL", egui::Modifiers::COMMAND), ("PALCO_SHOT_KEY", egui::Modifiers::NONE)] {
+            if let Some(k) = std::env::var(var).ok().and_then(|k| egui::Key::from_name(&k)) {
+                if self.frame_no == 100 {
+                    for pressed in [true, false] {
+                        raw.events.push(Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers });
+                    }
+                }
+            }
+        }
+        let Some(v) = std::env::var("PALCO_SHOT_DRAG").ok().map(|s| s.split(',').filter_map(|x| x.trim().parse::<f32>().ok()).collect::<Vec<f32>>()) else { return };
+        if v.len() != 4 {
+            return;
+        }
+        let (a, b) = (pos2(v[0], v[1]), pos2(v[2], v[3]));
+        let f = self.frame_no;
+        let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        match f {
+            60 => raw.events.push(Event::PointerMoved(a)),
+            61 => raw.events.push(button(a, true)),
+            62..=80 => raw.events.push(Event::PointerMoved(a + (b - a) * ((f - 61) as f32 / 19.0))),
+            81 => raw.events.push(button(b, false)),
+            _ => {}
+        }
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let now = ctx.input(|i| i.time);
         crate::i18n::set_language(self.lib.settings.language);

@@ -32,6 +32,7 @@ impl PalcoApp {
             .map(|s| s.text.clone())
             .unwrap_or_else(|| tr(library::NEW_SONG_TEMPLATE).to_string());
         self.editor_drag = false;
+        self.editor_hist.clear();
         self.panel = Some(Panel::Editor);
     }
 
@@ -1002,14 +1003,23 @@ impl PalcoApp {
     }
 
     fn editor_panel(&mut self, ui: &mut Ui, now: f64) {
+        // for undo: the text as the frame began
+        let start = self.editor_text.clone();
+        let mut undone = false;
+        let mut by_button = false;
         ui.horizontal_wrapped(|ui| {
+            // (first, so the text box does not take Ctrl+Z itself)
+            undone = self.editor_hist.buttons(ui, &mut self.editor_text);
+            ui.add_space(8.0);
             for (label, ins) in [("[ ]", "[]"), (tr("Verso:"), tr("\nVerso:\n")), (tr("Refrão:"), tr("\nRefrão:\n")), (tr("Ponte:"), tr("\nPonte:\n")), ("Key:", "\nKey: "), ("( )", "()")] {
                 if ui.button(label).clicked() {
                     self.editor_text.push_str(ins);
+                    by_button = true;
                 }
             }
             if ui.button(tr("Converter acordes por cima")).on_hover_text(tr("Passa acordes escritos na linha de cima para dentro da letra")).clicked() {
                 self.editor_text = song::convert_chords_over_lyrics(&self.editor_text);
+                by_button = true;
             }
             let label = if self.editor_drag { tr("Escrever o texto") } else if cfg!(any(target_os = "android", target_os = "ios")) { tr("Mover acordes com o dedo") } else { tr("Mover acordes com o rato") };
             if ui.button(label).on_hover_text(tr("Arraste cada acorde para a sílaba certa")).clicked() {
@@ -1025,6 +1035,11 @@ impl PalcoApp {
             });
         } else {
             ui.add(egui::TextEdit::multiline(&mut self.editor_text).font(FontId::monospace(15.0)).desired_width(f32::INFINITY).desired_rows(22).code_editor());
+        }
+        if !undone {
+            // typing in one go is one step; buttons and moved chords are steps of their own
+            let group = if by_button || self.editor_drag { None } else { Some("typing") };
+            self.editor_hist.watch(&start, &self.editor_text, now, group);
         }
         ui.label(
             RichText::new(tr("1.ª linha: título · 2.ª linha: artista · \"Key: G\", \"Tempo: 90\", \"Time: 4/4\", \"Capo: 2\", \"Duration: 3:30\" · secções terminam com \":\" · acordes entre [ ] · * negrito, / itálico, &red: cor, >yellow: realce"))

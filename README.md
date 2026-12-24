@@ -21,6 +21,15 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.5.6
+
+- **AI Studio chords really come from ChordMini now**: in 0.5.4 and 0.5.5 the chord model could not start after the voice model (only one AI engine may be opened per run), so the old guessing was used without warning. Now all models share one engine, and a second analysis in the same session works too.
+- **Drag the parts**: in the AI Studio timeline drag a part's edge or the whole part; the parts next to it shrink or grow with it. A part can be deleted (the one beside it takes its place). Marking a stretch changes only that stretch; other places where it seems to come back are offered, not changed.
+- **Zoom**: mouse wheel over the wave, or the magnifying glasses, zoom the timeline; a thin bar shows where you are in the song.
+- **Chord check with the recording**: the same timeline (click to play from there), the word being sung lit in yellow like a karaoke, a chord click plays from just before it, the options for a chord open right next to it, and the space bar plays and pauses.
+- **Undo and redo**: arrow buttons and Ctrl+Z / Ctrl+Y in the song editor (phone and computer), the AI Studio parts and the chord check.
+- **Tidier charts**: a chord line that repeats is written once with the count ("[Am] [F] [Dm] [G] x4"); two choruses side by side are one chorus; chords played between sung lines are no longer lost.
+
 ### 0.5.5
 
 - **Version in About**: the About screen shows the version of Palco you have.
