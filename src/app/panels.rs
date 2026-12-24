@@ -1017,19 +1017,35 @@ impl PalcoApp {
         let start = self.editor_text.clone();
         let mut undone = false;
         let mut by_button = false;
+        let above = self.lib.settings.editor_chords_above;
         ui.horizontal_wrapped(|ui| {
             // (first, so the text box does not take Ctrl+Z itself)
             undone = self.editor_hist.buttons(ui, &mut self.editor_text);
             ui.add_space(8.0);
             for (label, ins) in [("[ ]", "[]"), (tr("Verso:"), tr("\nVerso:\n")), (tr("Refrão:"), tr("\nRefrão:\n")), (tr("Ponte:"), tr("\nPonte:\n")), ("Key:", "\nKey: "), ("( )", "()")] {
+                if above && ins == "[]" {
+                    continue;
+                }
                 if ui.button(label).clicked() {
                     self.editor_text.push_str(ins);
                     by_button = true;
                 }
             }
-            if ui.button(tr("Converter acordes por cima")).on_hover_text(tr("Passa acordes escritos na linha de cima para dentro da letra")).clicked() {
+            if !above && ui.button(tr("Converter acordes por cima")).on_hover_text(tr("Passa acordes escritos na linha de cima para dentro da letra")).clicked() {
                 self.editor_text = song::convert_chords_over_lyrics(&self.editor_text);
                 by_button = true;
+            }
+            if !self.editor_drag {
+                let (label, tip) = if above {
+                    (tr("Acordes entre [ ]"), tr("Escrever os acordes dentro da letra, entre parênteses retos"))
+                } else {
+                    (tr("Acordes por cima"), tr("Escrever os acordes na linha de cima, como numa cifra"))
+                };
+                if ui.button(label).on_hover_text(tip).clicked() {
+                    self.lib.settings.editor_chords_above = !above;
+                    self.editor_above_src = None;
+                    self.dirty = true;
+                }
             }
             let label = if self.editor_drag { tr("Escrever o texto") } else if cfg!(any(target_os = "android", target_os = "ios")) { tr("Mover acordes com o dedo") } else { tr("Mover acordes com o rato") };
             if ui.button(label).on_hover_text(tr("Arraste cada acorde para a sílaba certa")).clicked() {
@@ -1043,6 +1059,47 @@ impl PalcoApp {
                     super::chordmove::editor(ui, "editor", &mut self.editor_text, false);
                 });
             });
+        } else if self.lib.settings.editor_chords_above {
+            // the text as a usual chart; the song keeps its [chords] underneath
+            if self.editor_above_src.as_deref() != Some(self.editor_text.as_str()) {
+                self.editor_units = song::above_units(&self.editor_text);
+                self.editor_above = song::above_text(&self.editor_units);
+                self.editor_above_src = Some(self.editor_text.clone());
+            }
+            let text_color = ui.visuals().text_color();
+            // long lines scroll sideways instead of wrapping, so each chord stays over its letter
+            let mut layouter = |ui: &Ui, s: &str, _wrap: f32| {
+                let mut job = egui::text::LayoutJob::default();
+                for line in s.split_inclusive('\n') {
+                    let chords = song::is_editor_chord_line(line);
+                    let format = egui::TextFormat {
+                        font_id: FontId::monospace(15.0),
+                        color: if chords { APP_COLOR } else { text_color },
+                        ..Default::default()
+                    };
+                    job.append(line, 0.0, format);
+                }
+                job.wrap.max_width = f32::INFINITY;
+                ui.fonts(|f| f.layout_job(job))
+            };
+            let before = self.editor_above.clone();
+            egui::ScrollArea::horizontal().id_salt("editor_above").show(ui, |ui| {
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.editor_above)
+                        .font(FontId::monospace(15.0))
+                        .desired_width(ui.available_width().max(600.0))
+                        .desired_rows(22)
+                        .code_editor()
+                        .layouter(&mut layouter),
+                );
+            });
+            if self.editor_above != before {
+                song::keep_chords_in_place(&before, &mut self.editor_above);
+                // only the lines around the change are read again
+                song::edit_above_units(&mut self.editor_units, &self.editor_above);
+                self.editor_text = song::inline_text(&self.editor_units);
+                self.editor_above_src = Some(self.editor_text.clone());
+            }
         } else {
             ui.add(egui::TextEdit::multiline(&mut self.editor_text).font(FontId::monospace(15.0)).desired_width(f32::INFINITY).desired_rows(22).code_editor());
         }
@@ -1051,8 +1108,13 @@ impl PalcoApp {
             let group = if by_button || self.editor_drag { None } else { Some("typing") };
             self.editor_hist.watch(&start, &self.editor_text, now, group);
         }
+        let help = if self.lib.settings.editor_chords_above && !self.editor_drag {
+            tr("1.ª linha: título · 2.ª linha: artista · \"Key: G\", \"Tempo: 90\", \"Time: 4/4\", \"Capo: 2\", \"Duration: 3:30\" · secções terminam com \":\" · acordes na linha de cima, cada um por cima da sua sílaba · * negrito, / itálico, &red: cor, >yellow: realce")
+        } else {
+            tr("1.ª linha: título · 2.ª linha: artista · \"Key: G\", \"Tempo: 90\", \"Time: 4/4\", \"Capo: 2\", \"Duration: 3:30\" · secções terminam com \":\" · acordes entre [ ] · * negrito, / itálico, &red: cor, >yellow: realce")
+        };
         ui.label(
-            RichText::new(tr("1.ª linha: título · 2.ª linha: artista · \"Key: G\", \"Tempo: 90\", \"Time: 4/4\", \"Capo: 2\", \"Duration: 3:30\" · secções terminam com \":\" · acordes entre [ ] · * negrito, / itálico, &red: cor, >yellow: realce"))
+            RichText::new(help)
                 .size(12.0)
                 .color(DARK_LABEL),
         );

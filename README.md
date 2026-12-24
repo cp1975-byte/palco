@@ -21,6 +21,10 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.5.8
+
+- **Edit with the chords above the words**: the song editor shows the chords on their own line over each syllable, without brackets, like a usual chart. Only the lines you change are read again, and letters typed on a chord line keep the next chords over their letters. The "Chords in [ ]" button goes back to the old way.
+
 ### 0.5.7
 
 - **Touch the key to change it**: in the song view the key at the top ("Key of G") is underlined; touch it and a small box opens with −/+ and the 12 keys, and the chords change at once.

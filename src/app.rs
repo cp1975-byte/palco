@@ -149,6 +149,10 @@ pub struct PalcoApp {
     editor_drag: bool,
     /// undo/redo in the song editor
     editor_hist: history::History<String>,
+    /// the editor's text with the chords above the words, and the song text it was made from
+    editor_above: String,
+    editor_above_src: Option<String>,
+    editor_units: Vec<crate::song::AboveUnit>,
     /// the box of keys opened from the key in the song's header (where)
     key_pick: Option<egui::Pos2>,
     editor_song: Option<u64>,
@@ -383,6 +387,9 @@ impl PalcoApp {
             editor_text: String::new(),
             editor_drag: false,
             editor_hist: Default::default(),
+            editor_above: String::new(),
+            editor_above_src: None,
+            editor_units: Vec::new(),
             key_pick: None,
             editor_song: None,
             import_text: String::new(),
@@ -3528,6 +3535,21 @@ impl eframe::App for PalcoApp {
                 if self.frame_no == 100 {
                     for pressed in [true, false] {
                         raw.events.push(Event::Key { key: k, physical_key: None, pressed, repeat: false, modifiers });
+                    }
+                }
+            }
+        }
+        // PALCO_SHOT_TEXT="Em|x": typed at frame 90, after the first click ("|" is Enter)
+        if let Ok(t) = std::env::var("PALCO_SHOT_TEXT") {
+            if self.frame_no == 90 {
+                for (i, part) in t.split('|').enumerate() {
+                    if i > 0 {
+                        for pressed in [true, false] {
+                            raw.events.push(Event::Key { key: egui::Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Default::default() });
+                        }
+                    }
+                    if !part.is_empty() {
+                        raw.events.push(Event::Text(part.to_string()));
                     }
                 }
             }
