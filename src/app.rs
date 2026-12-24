@@ -69,6 +69,8 @@ pub(crate) enum Panel {
     Profiles,
     /// after a file with several songs: make a set of them, in the file's order?
     PdfSet,
+    /// after a backup with several sets: keep them all, or only some?
+    ImportSets,
 }
 
 pub(crate) struct Metronome {
@@ -250,6 +252,8 @@ pub struct PalcoApp {
     desktop_pick: Option<media::PickFor>,
     /// songs just read from files with several songs, and the name offered for their set
     pdf_set: Option<(Vec<u64>, String)>,
+    /// sets just brought in from a backup, and whether each is kept
+    import_sets: Vec<(usize, bool)>,
     pick_path: String,
     player: Option<crate::player::Player>,
     player_failed: bool,
@@ -434,6 +438,7 @@ impl PalcoApp {
             next_token: 0,
             desktop_pick: None,
             pdf_set: None,
+            import_sets: Vec::new(),
             pick_path: String::new(),
             player: None,
             player_failed: false,

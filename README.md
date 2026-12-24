@@ -21,6 +21,10 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.5.9
+
+- **Choose which sets to import**: when a backup (SongbookPro, OnSong, OpenSong) has several sets, a window lists them all ticked, with their first songs; import them all, only the ones you tick, or none. Each set keeps its songs in the order they had, and every song stays in the library.
+
 ### 0.5.8
 
 - **Edit with the chords above the words**: the song editor shows the chords on their own line over each syllable, without brackets, like a usual chart. Only the lines you change are read again, and letters typed on a chord line keep the next chords over their letters. The "Chords in [ ]" button goes back to the old way.

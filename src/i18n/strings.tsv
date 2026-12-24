@@ -943,3 +943,13 @@ Parece voltar em {t}.	It seems to come back at {t}.	Elle semble revenir à {t}.	
 Marcar também como {p}	Mark them as {p} too	Les marquer aussi comme {p}	Marcarlas también como {p}
 As opções estão junto ao acorde ou à letra escolhida.	The options are next to the chord or letter you picked.	Les options sont à côté de l'accord ou de la lettre choisie.	Las opciones están junto al acorde o la letra elegida.
 Mudar o tom	Change the key	Changer la tonalité	Cambiar el tono
+Alinhamentos do ficheiro	Sets in the file	Setlists du fichier	Repertorios del archivo
+Este ficheiro tem {n} alinhamentos. Quer importá-los todos?	This file has {n} sets. Import them all?	Ce fichier contient {n} setlists. Les importer toutes ?	Este archivo tiene {n} repertorios. ¿Importarlos todos?
+Cada um fica com as músicas pela ordem que tinha. As músicas ficam todas na biblioteca, mesmo as dos alinhamentos que não quiser.	Each keeps its songs in the order they had. All the songs stay in the library, even those of the sets you leave out.	Chacune garde ses morceaux dans leur ordre. Tous les morceaux restent dans la bibliothèque, même ceux des setlists écartées.	Cada uno conserva sus canciones en el orden que tenían. Todas las canciones quedan en la biblioteca, incluso las de los repertorios que no quiera.
+Marcar todos	Tick all	Tout cocher	Marcar todos
+Desmarcar todos	Untick all	Tout décocher	Desmarcar todos
+{name} · {n} música(s)	{name} · {n} song(s)	{name} · {n} morceau(x)	{name} · {n} canción(es)
+Importar todos	Import all	Tout importer	Importar todos
+Só os {k} escolhidos	Only the {k} ticked	Seulement les {k} cochées	Solo los {k} marcados
+{k} alinhamento(s) importado(s)	{k} set(s) imported	{k} setlist(s) importée(s)	{k} repertorio(s) importado(s)
+Nenhum alinhamento	No sets	Aucune setlist	Ningún repertorio
