@@ -582,7 +582,7 @@ impl PalcoApp {
         self.page = st.page;
         self.sheet.half = st.half;
         if (self.scroll_offset - st.scroll).abs() > 5.0 {
-            self.set_scroll = Some(st.scroll);
+            self.scroll_to = Some(st.scroll);
         }
         // the leader's key, while following (a transposing instrument still adds its own)
         self.conn.follow_key = Some((id, st.transpose));

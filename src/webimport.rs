@@ -57,7 +57,13 @@ impl Job {
     }
 
     pub fn poll(&self) -> Option<JobResult> {
-        self.rx.try_recv().ok()
+        use std::sync::mpsc::TryRecvError;
+        match self.rx.try_recv() {
+            Ok(r) => Some(r),
+            Err(TryRecvError::Empty) => None,
+            // the worker is gone without an answer: say so instead of waiting for ever
+            Err(TryRecvError::Disconnected) => Some(JobResult::Song(Err(tr("não encontrei acordes nesta página").into()))),
+        }
     }
 }
 
@@ -94,15 +100,22 @@ fn fetch_direct(url: &str) -> Result<String, (bool, String)> {
 
 /// Some sites (Cifra Club) refuse anything that is not a real browser. On
 /// Android the page is opened in the system's browser engine, out of
-/// sight; on a computer the system's `curl` program is used (it talks
-/// like a browser: HTTP/2 and compression).
+/// sight; on Windows in a small browser window that closes by itself; on
+/// other computers the system's `curl` program is used (it talks like a
+/// browser: HTTP/2 and compression).
+#[cfg(windows)]
+fn fetch_like_browser(url: &str) -> Option<String> {
+    crate::webwindow::get(url, tr("Palco — a ler a cifra (esta janela fecha sozinha)"))
+}
+
+#[cfg(not(windows))]
 fn fetch_like_browser(url: &str) -> Option<String> {
     // a chord page is ready once its chart block is there
     let looks_ok = |h: &str| h.contains("data-chord-content") && h.contains("</pre>");
     if let Some(h) = crate::ime::web_get(url, &looks_ok, Duration::from_secs(30)) {
         return Some(h).filter(|h| !h.contains("<H1>Access Denied</H1>"));
     }
-    let out = std::process::Command::new("curl")
+    let out = quiet_command("curl")
         .args(["-sSL", "--compressed", "--max-time", "25", "-A", UA, "-H", "Accept-Language: pt-PT,pt;q=0.9,en;q=0.8", "-H", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "--", url])
         .output()
         .ok()?;
@@ -110,7 +123,21 @@ fn fetch_like_browser(url: &str) -> Option<String> {
     (out.status.success() && !body.is_empty() && !body.contains("<H1>Access Denied</H1>")).then_some(body)
 }
 
-/// Where a result comes from: the site's address without "https://www."
+/// A helper program that runs without showing itself: on Windows every
+/// console program started by a windowed one opens a black window.
+pub fn quiet_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut c = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    c
+}
+
+/// Where a result comes from:the site's address without "https://www."
 /// and without the page path ("tabs.ultimate-guitar.com" for example).
 pub fn source_of(url: &str) -> String {
     let rest = url.split("://").nth(1).unwrap_or(url);
@@ -269,23 +296,16 @@ fn strip_tags(html: &str) -> String {
     decode_entities(&out)
 }
 
-/// Cifra Club page: the chart is a `<pre data-chord-content="true">` block
-/// with chords in `<b>` above the lyric lines; title and artist come from
-/// the page title ("Song - Artist - Cifra Club"), the key from "Tom: X".
-pub fn cifraclub_to_song(html: &str) -> Option<String> {
-    let start = html.find("data-chord-content=\"true\"")?;
-    let open_end = start + html[start..].find('>')? + 1;
-    let close = open_end + html[open_end..].find("</pre>")?;
-    let inner = html[open_end..close].replace("</div>", "");
-    let text = strip_tags(&inner).replace('\u{200b}', "");
-    // "[Intro] E A" -> "[Intro]" on its own line, then the chords
+/// "[Intro] E A" -> "[Intro]" on its own line, then the chords. A line that
+/// starts with a chord ("[E]Lembra…") stays as it is.
+fn headings_apart(text: &str) -> String {
     let mut body = String::new();
     for line in text.lines() {
         let t = line.trim_start();
         if t.starts_with('[') {
             if let Some(end) = t.find(']') {
                 let rest = t[end + 1..].trim();
-                if !rest.is_empty() {
+                if !rest.is_empty() && song::parse_chord(&t[1..end]).is_none() {
                     body.push_str(&t[..=end]);
                     body.push('\n');
                     body.push_str(rest);
@@ -297,6 +317,40 @@ pub fn cifraclub_to_song(html: &str) -> Option<String> {
         body.push_str(line);
         body.push('\n');
     }
+    body
+}
+
+/// A chart the person copied from a page that refuses apps, with the title and
+/// artist of the search result it came from (both may be empty).
+pub fn pasted_to_song(text: &str, title: &str, artist: &str) -> String {
+    let text = text.replace("\r\n", "\n").replace('\u{200b}', "").replace('\u{a0}', " ");
+    // already a song in one of the app's own formats
+    if text.contains('{') || crate::formats::is_opensong(&text) {
+        return crate::formats::import_text(&text);
+    }
+    let mut key = String::new();
+    let mut lines: Vec<&str> = Vec::new();
+    for l in text.lines() {
+        let t = l.trim();
+        let after = ["Tom:", "tom:", "Key:"].iter().find_map(|p| t.strip_prefix(p));
+        match after.map(str::trim) {
+            Some(k) if key.is_empty() && k.len() <= 4 && song::parse_chord(k).is_some() => key = k.to_string(),
+            _ => lines.push(l),
+        }
+    }
+    let title = if title.trim().is_empty() { tr("Sem título") } else { title };
+    finish(&headings_apart(&lines.join("\n")), title, artist, &key, 0)
+}
+
+/// Cifra Club page: the chart is a `<pre data-chord-content="true">` block
+/// with chords in `<b>` above the lyric lines; title and artist come from
+/// the page title ("Song - Artist - Cifra Club"), the key from "Tom: X".
+pub fn cifraclub_to_song(html: &str) -> Option<String> {
+    let start = html.find("data-chord-content=\"true\"")?;
+    let open_end = start + html[start..].find('>')? + 1;
+    let close = open_end + html[open_end..].find("</pre>")?;
+    let inner = html[open_end..close].replace("</div>", "");
+    let body = headings_apart(&strip_tags(&inner).replace('\u{200b}', ""));
     let page = page_title(html);
     let mut parts = page.split(" - ");
     let title = parts.next().unwrap_or(tr("Sem título")).trim().to_string();
@@ -305,7 +359,9 @@ pub fn cifraclub_to_song(html: &str) -> Option<String> {
         .find("Tom<!-- -->:")
         .or_else(|| html.find("Tom:"))
         .and_then(|i| {
-            let rest = &html[i..html.len().min(i + 400)];
+            // (never cut in the middle of an accented letter)
+            let end = (i + 400..html.len()).find(|&e| html.is_char_boundary(e)).unwrap_or(html.len());
+            let rest = &html[i..end];
             let b = rest.find("<button").or_else(|| rest.find("<a"))?;
             let gt = b + rest[b..].find('>')? + 1;
             let lt = gt + rest[gt..].find('<')?;
@@ -313,7 +369,24 @@ pub fn cifraclub_to_song(html: &str) -> Option<String> {
         })
         .filter(|k| !k.is_empty() && k.len() <= 4)
         .unwrap_or_default();
-    Some(finish(&body, &title, &artist, &key, 0))
+    // with a capo the chart has the shapes, but "Tom" is how it sounds: the
+    // song gets the key its chords are written in
+    let (capo, shape) = cifraclub_capo(html);
+    let key = if capo > 0 && !shape.is_empty() { shape } else { key };
+    Some(finish(&body, &title, &artist, &key, capo))
+}
+
+/// The capo fret and the key of the shapes, from the page's own data
+/// (`"config":{"capo":2,"keyShape":"Em",…}`, its quotes written `\"`).
+fn cifraclub_capo(html: &str) -> (u64, String) {
+    let found = html.split("config\\\":{").skip(1).chain(html.split("config\":{").skip(1)).find_map(|rest| {
+        let inside = rest[..rest.find('}')?].replace('\\', "");
+        let config: serde_json::Value = serde_json::from_str(&format!("{{{inside}}}")).ok()?;
+        let capo = config.get("capo")?.as_u64().filter(|c| *c <= 12)?;
+        let shape = config.get("keyShape").and_then(|k| k.as_str()).filter(|k| k.len() <= 4 && song::parse_chord(k).is_some());
+        Some((capo, shape.unwrap_or("").to_string()))
+    });
+    found.unwrap_or_default()
 }
 
 /// Chart with `[ch]G[/ch]` chord marks, `[tab]` blocks and `[Verse]` headings.
@@ -324,19 +397,13 @@ pub fn marked_chart_to_song(content: &str, title: &str, artist: &str, key: &str,
     finish(&t, title, artist, key, capo)
 }
 
-fn is_tab_staff(l: &str) -> bool {
-    let t = l.trim();
-    t.len() > 3 && t.chars().nth(1) == Some('|') && "eBGDAEbgda".contains(t.chars().next().unwrap_or(' ')) && t.matches('-').count() >= 3
-}
 
 /// Section headings, chords-over-lyrics conversion, header lines.
 fn finish(body: &str, title: &str, artist: &str, key: &str, capo: u64) -> String {
     let mut lines: Vec<String> = Vec::new();
     for l in body.lines() {
         let l = l.trim_end();
-        if is_tab_staff(l) {
-            continue;
-        }
+
         let t = l.trim();
         // "[Verse 1]" -> "Verse 1:"
         if t.starts_with('[') && t.ends_with(']') && t.len() > 2 && song::parse_chord(&t[1..t.len() - 1]).is_none() && !t[1..].contains('[') {
@@ -368,7 +435,7 @@ fn finish(body: &str, title: &str, artist: &str, key: &str, capo: u64) -> String
 }
 
 fn page_title(html: &str) -> String {
-    let lower = html.to_lowercase();
+    let lower = html.to_ascii_lowercase(); // (same length as the page)
     if let Some(i) = lower.find("<title") {
         if let Some(j) = lower[i..].find('>') {
             let start = i + j + 1;
@@ -391,12 +458,46 @@ fn split_title(t: &str) -> (String, String) {
     }
 }
 
+/// Without a site's A-Z index ("A", "B", "C"… each on its line): its first
+/// letters would read as chords.
+fn without_index(lines: Vec<&str>) -> Vec<&str> {
+    let letter = |l: &str| match l.trim().as_bytes() {
+        [c] if c.is_ascii_uppercase() => Some(*c),
+        _ => None,
+    };
+    let mut out: Vec<&str> = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let (mut last, mut end) = (letter(lines[i]), i + 1);
+        while let Some(c) = last {
+            // (blank lines may stand between the letters)
+            let Some(k) = (end..lines.len()).find(|&k| !lines[k].trim().is_empty()) else { break };
+            if letter(lines[k]) != Some(c + 1) {
+                break;
+            }
+            (last, end) = (Some(c + 1), k + 1);
+        }
+        // past G it is the alphabet, not a run of chords
+        if last > Some(b'G') && end > i + 1 {
+            i = end;
+        } else {
+            out.push(lines[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
 /// Lines from just before the first chord line to just after the last one.
 fn chord_region(text: &str) -> Option<String> {
-    let lines: Vec<&str> = text.lines().collect();
-    let is_chords = |l: &str| song::is_chord_line(l) && l.split_whitespace().count() <= 16;
+    let lines = without_index(text.lines().collect());
+    let is_chords = |l: &str| song::is_noted_chord_line(l) && l.split_whitespace().count() <= 16;
     let first = lines.iter().position(|l| is_chords(l))?;
     let last = lines.iter().rposition(|l| is_chords(l))?;
+    // a letter or two lost in a page are no chart
+    if lines[first..=last].iter().filter(|l| is_chords(l)).flat_map(|l| l.split_whitespace()).count() < 2 {
+        return None;
+    }
     let mut start = first;
     // keep a heading right above the first chords ("Intro:", "[Verse]")
     if start > 0 && lines[start - 1].trim().len() <= 24 && !lines[start - 1].trim().is_empty() {
@@ -584,6 +685,53 @@ mod tests {
         assert!(!song.contains('\u{200b}'));
     }
 
+    /// A site's A-Z index is no chart; the chords of a real one stay.
+    #[test]
+    fn alphabet_index_is_no_chart() {
+        let index: String = ('A'..='Z').map(|c| format!("<li>{c}</li>")).collect();
+        assert!(super::extract(&format!("<title>Site</title><ul>{index}</ul><p>Nada aqui</p>")).is_err());
+        let song = super::extract(&format!("<title>Mar - Banda</title><ul>{index}</ul><p>Letra</p><pre>A   B   C\nla la la la\nA\nB\n</pre>")).expect("chart");
+        assert!(song.contains("[A]la l[B]a la[C] la") && !song.contains('H'), "{song}");
+    }
+
+    /// With a capo the page names the sounding key, but writes the shapes.
+    #[test]
+    fn cifraclub_page_with_capo() {
+        let page = |capo: u8| {
+            format!(
+                "<title>Mar - Banda - Cifra Club</title><p>Tom: <button>F#m</button></p><pre data-chord-content=\"true\"><b>Em</b>\nLa la\n</pre><script>x(\"\\\"config\\\":{{\\\"capo\\\":{capo},\\\"keyShape\\\":\\\"Em\\\",\\\"tuning\\\":\\\"E A D G B E\\\"}},\")</script>"
+            )
+        };
+        let song = super::extract(&page(2)).expect("chart");
+        assert!(song.starts_with("Mar\nBanda\nKey: Em\nCapo: 2\n"), "{song}");
+        let song = super::extract(&page(0)).expect("chart");
+        assert!(song.starts_with("Mar\nBanda\nKey: F#m\n") && !song.contains("Capo"), "{song}");
+    }
+
+    /// A chart copied by hand from the page (the site refuses apps) becomes the
+    /// same song as an imported one.
+    #[test]
+    fn pasted_chart() {
+        let t = "Tom: A\r\n[Intro] E  A\r\n\r\nA\r\nLembra a noite no mar\r\n[Refrão]\r\nA      E\r\nVem cantar comigo\r\n";
+        let song = super::pasted_to_song(t, "Noite De Verão", "Banda Exemplo");
+        assert!(song.starts_with("Noite De Verão\nBanda Exemplo\nKey: A\n"), "{song}");
+        assert!(song.contains("Intro:\n") && song.contains("Refrão:\n"), "{song}");
+        assert!(song.contains("[A]Lembra a noite no mar") && song.contains("[A]Vem can[E]tar comigo"), "{song}");
+        // chords already inside the lyrics are left alone
+        let own = super::pasted_to_song("[E]Lembra a [A]noite", "X", "");
+        assert!(own.contains("[E]Lembra a [A]noite"), "{own}");
+    }
+
+    /// The key is looked for in a fixed stretch of the page, which may end in the
+    /// middle of an accented letter.
+    #[test]
+    fn key_search_ends_between_letters() {
+        for pad in 0..4 {
+            let html = format!("<title>A - B - Cifra Club</title><p>Tom:{}{}</p><pre data-chord-content=\"true\"><b>A</b>\nLa la\n</pre>", "x".repeat(pad), "ã€".repeat(300));
+            assert!(super::extract(&html).is_ok());
+        }
+    }
+
     #[test]
     fn source_is_the_site_address() {
         assert_eq!(super::source_of("https://tabs.ultimate-guitar.com/tab/x/y-chords-1"), "tabs.ultimate-guitar.com");
@@ -605,7 +753,7 @@ mod tests {
         assert!(s.starts_with("Amazing Grace\nTrad.\nKey: G\n"), "{s}");
         assert!(s.contains("Verse 1:"), "{s}");
         assert!(s.contains("A[G]mazing [G7]Grace, how sweet"), "{s}");
-        assert!(!s.contains("e|---"));
+        assert!(s.contains("[G7]\ne|-----|\nB|--3--|\nG|--4--|\n"), "{s}");
         let p = song::parse(&s);
         assert_eq!(p.meta.title, "Amazing Grace");
         assert_eq!(p.sections(), vec!["Verse 1".to_string()]);
@@ -638,7 +786,8 @@ mod live {
     fn live_search_and_import() {
         let hits = super::search("amazing grace").expect("search");
         assert!(!hits.is_empty());
-        let h = hits.iter().find(|h| h.kind == "Chords").expect("a chord chart");
+        // (Cifra Club refuses programs on a computer: it has its own test below)
+        let h = hits.iter().find(|h| h.kind == "Chords" && !h.url.contains("cifraclub")).expect("a chord chart");
         let text = super::fetch(&h.url).and_then(|p| super::extract(&p)).expect("import");
         println!("{}\n---\n{}", h.url, &text[..text.len().min(700)]);
         let p = crate::song::parse(&text);
@@ -654,12 +803,79 @@ mod live {
             println!("{} — {}", h.title, h.artist);
             assert!(!h.title.contains('&') && !h.artist.contains("&"), "entity left in {}", h.title);
         }
-        let h = hits.iter().find(|h| h.title.contains("Canção")).expect("a result with ç and ã");
+        assert!(hits.iter().any(|h| h.title.contains("Canção")), "a result with ç and ã");
+        let h = hits.iter().find(|h| h.kind == "Chords" && !h.url.contains("cifraclub")).expect("a chart");
         let text = super::fetch(&h.url).and_then(|p| super::extract(&p)).expect("import");
         println!("---\n{}", &text.chars().take(500).collect::<String>());
         assert!(!text.contains("&atilde;") && !text.contains("&eacute;"));
     }
 
+    /// Cifra Club: several songs, each with its title, artist, key and chords.
+    #[test]
+    #[ignore]
+    fn live_cifraclub_many() {
+        let mut bad = Vec::new();
+        for q in ["tempo perdido", "coração sem perdão", "evidências", "garota de ipanema", "wonderwall", "asa branca", "a minha casinha", "hallelujah", "here comes the sun", "trem bala", "anel de rubi", "let it be", "pais e filhos", "ai se eu te pego", "chuva mariza", "hotel california"] {
+            let hits = super::search_cifraclub(q).expect("search");
+            let Some(h) = hits.first() else {
+                bad.push(format!("{q}: no result"));
+                continue;
+            };
+            match super::fetch(&h.url).and_then(|p| super::extract(&p)) {
+                Err(e) => bad.push(format!("{q}: {e}")),
+                Ok(t) => {
+                    let p = crate::song::parse(&t);
+                    let n = crate::song::chords_in(&p).len();
+                    let head: Vec<&str> = t.lines().take(4).collect();
+                    let odd: Vec<String> = crate::song::chords_in(&p).into_iter().filter(|c| crate::song::parse_chord(c).is_none() && !["(", ")", "|", "-", "/"].contains(&c.as_str())).collect();
+                    println!("{} | {} | {n} chords, {} lines | {head:?} | unread {odd:?}", h.title, h.artist, t.lines().count());
+                    if n < 2 || t.lines().next() != Some(h.title.as_str()) || t.contains("&nbsp;") || t.contains("</") {
+                        bad.push(format!("{q}: odd chart"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    /// Cifra Club: songs with difficult chords. Every chord the site marks in the
+    /// chart must be in the imported song.
+    #[test]
+    #[ignore]
+    fn live_cifraclub_rich_chords() {
+        let mut bad = Vec::new();
+        for q in ["wave tom jobim", "flor de lis djavan", "chega de saudade", "corcovado", "desafinado", "samba de verão", "oceano djavan", "desfado ana moura", "aguas de março", "sampa caetano", "carinhoso", "travessia"] {
+            let hits = super::search_cifraclub(q).expect("search");
+            let Some(h) = hits.first() else {
+                println!("{q}: no result");
+                continue;
+            };
+            let page = super::fetch(&h.url).expect("page");
+            let chart = page.split("data-chord-content=\"true\"").nth(1).and_then(|s| s.split("</pre>").next()).unwrap_or("");
+            let all: Vec<&str> = chart.split("data-chord-original-text=\"").skip(1).filter_map(|s| s.split('"').next()).collect();
+            let marked: std::collections::BTreeSet<&str> = all.iter().copied().collect();
+            let text = super::extract(&page).expect("import");
+            let got = crate::song::chords_in(&crate::song::parse(&text));
+            let lost: Vec<&&str> = marked.iter().filter(|m| !got.iter().any(|g| g == **m)).collect();
+            let placed = text.split('[').skip(1).filter_map(|s| s.split(']').next()).filter(|c| crate::song::parse_chord(c).is_some()).count();
+            println!("{} | {} | {} marked, {} imported | places {} / {placed} | lost {lost:?}", h.title, h.artist, marked.len(), got.len(), all.len());
+            if marked.len() < 3 || !lost.is_empty() {
+                bad.push(format!("{q}: {lost:?}"));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    /// An address with no chart gives a message, not a made-up song.
+    #[test]
+    #[ignore]
+    fn live_cifraclub_missing() {
+        for page in ["the-beatles/here-comes-the-sun/", "oasis/wonderwall/letra/"] {
+            let got = super::fetch(&format!("https://www.cifraclub.com.br/{page}")).and_then(|p| super::extract(&p));
+            println!("{page}: {:?}", got.as_ref().map(|s| s.chars().take(300).collect::<String>()));
+            assert!(got.is_err());
+        }
+    }
     /// Cifra Club: search and import a Portuguese song.
     #[test]
     #[ignore]

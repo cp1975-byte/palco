@@ -293,7 +293,8 @@ Importar ficheiros da pasta	Import files from the folder	Importer les fichiers d
 Nenhum ficheiro encontrado na pasta	No files found in the folder	Aucun fichier trouvé dans le dossier	No se encontró ningún archivo en la carpeta
 {n} música(s) importada(s)	{n} song(s) imported	{n} chanson(s) importée(s)	{n} canción(es) importada(s)
 Nenhum resultado.	No results.	Aucun résultat.	Ningún resultado.
-{} resultado(s). Toque num para ver.	{} result(s). Tap one to view it.	{} résultat(s). Touchez-en un pour le voir.	{} resultado(s). Toque uno para verlo.
+{} resultado(s). Toque num para o guardar.	{} result(s). Tap one to save it.	{} résultat(s). Touchez-en un pour l'enregistrer.	{} resultado(s). Toque uno para guardarlo.
+Esta música já estava na biblioteca	This song was already in the library	Cette chanson était déjà dans la bibliothèque	Esta canción ya estaba en la biblioteca
 Não foi possível pesquisar: {e}	Could not search: {e}	Recherche impossible : {e}	No se pudo buscar: {e}
 Confira o resultado e carregue em Adicionar.	Check the result and press Add.	Vérifiez le résultat et appuyez sur Ajouter.	Revise el resultado y pulse Añadir.
 Não foi possível importar: {e}	Could not import: {e}	Importation impossible : {e}	No se pudo importar: {e}
@@ -477,6 +478,7 @@ Voltar ao início	Back to the start	Revenir au début	Volver al inicio
 Guardar duração na música	Save duration to the song	Enregistrer la durée dans la chanson	Guardar duración en la canción
 Rolar sempre ao abrir	Always scroll on open	Toujours défiler à l'ouverture	Desplazar siempre al abrir
 A página desce de forma contínua ao longo da duração da música (padrão {} quando a música não tem duração nem faixa).	The page scrolls down steadily over the song's duration (default {} when the song has no duration or track).	La page défile en continu sur la durée de la chanson ({} par défaut si la chanson n'a ni durée ni piste).	La página baja de forma continua durante la duración de la canción ({} por defecto si la canción no tiene duración ni pista).
+Nos modos Páginas e Palco, as páginas viram sozinhas nesse mesmo tempo.	In Pages and Stage modes, the pages turn by themselves over that same time.	Dans les modes Pages et Scène, les pages se tournent toutes seules sur cette même durée.	En los modos Páginas y Escenario, las páginas pasan solas en ese mismo tiempo.
 Sem duração: usar a duração da faixa de acompanhamento	No duration: use the backing track's length	Sans durée : utiliser la durée de la piste d'accompagnement	Sin duración: usar la duración de la pista de acompañamiento
 Pedais Bluetooth e teclados funcionam como teclas. Ligue o pedal ao telemóvel e use:	Bluetooth pedals and keyboards work as keys. Connect the pedal to the phone and use:	Les pédales Bluetooth et claviers fonctionnent comme des touches. Connectez la pédale au téléphone et utilisez :	Los pedales Bluetooth y teclados funcionan como teclas. Conecte el pedal al teléfono y use:
 Page Down · Espaço · ↓	Page Down · Space · ↓	Page Down · Espace · ↓	Page Down · Espacio · ↓
@@ -528,6 +530,8 @@ Letra e acordes	Lyrics and chords	Paroles et accords	Letra y acordes
 Só a letra	Lyrics only	Paroles seules	Solo la letra
 Só os acordes	Chords only	Accords seuls	Solo los acordes
 Cor de fundo no refrão, ponte e pré-refrão	Background colour on chorus, bridge and pre-chorus	Couleur de fond sur refrain, pont et pré-refrain	Color de fondo en estribillo, puente y pre-estribillo
+Mostrar tablaturas	Show tablature	Afficher les tablatures	Mostrar tablaturas
+Tablatura no tom original	Tablature in the original key	Tablature dans la tonalité d'origine	Tablatura en el tono original
 Posição dos acordes	Chord position	Position des accords	Posición de los acordes
 Por cima	Above	Au-dessus	Encima
 Na linha	Inline	Dans la ligne	En la línea
@@ -801,6 +805,8 @@ Espanhol	Spanish	Espagnol	Español
 Estúdio IA	AI Studio	Studio IA	Estudio IA
 Estúdio IA: criar a partir de uma gravação (MP3, WAV)	AI Studio: create from a recording (MP3, WAV)	Studio IA : créer à partir d'un enregistrement (MP3, WAV)	Estudio IA: crear a partir de una grabación (MP3, WAV)
 Falta cerca de {t}	About {t} left	Environ {t} restant	Faltan unos {t}
+A usar a placa gráfica: {name}	Using the graphics card: {name}	Carte graphique utilisée : {name}	Usando la tarjeta gráfica: {name}
+A usar o processador (sem placa gráfica demora mais)	Using the processor (slower without a graphics card)	Processeur utilisé (plus lent sans carte graphique)	Usando el procesador (sin tarjeta gráfica tarda más)
 Fechar	Close	Fermer	Cerrar
 Francês	French	Français	Francés
 Guardar também a gravação sem a voz (para acompanhamento)	Also keep the recording without the voice (as a backing track)	Garder aussi l'enregistrement sans la voix (comme accompagnement)	Guardar también la grabación sin la voz (como acompañamiento)
@@ -869,7 +875,7 @@ Computador e tablet	Computer and tablet	Ordinateur et tablette	Ordenador y table
 Computador e tablet (sincronizar e controlar)	Computer and tablet (sync and control)	Ordinateur et tablette (synchroniser et contrôler)	Ordenador y tableta (sincronizar y controlar)
 ou cole um link (YouTube ou outro site)	or paste a link (YouTube or another site)	ou collez un lien (YouTube ou un autre site)	o pegue un enlace (YouTube u otro sitio)
 Buscar o áudio	Get the audio	Récupérer l'audio	Obtener el audio
-Use só gravações que tem o direito de usar (as regras do YouTube não permitem descarregar sem autorização).	Only use recordings you have the right to use (YouTube's rules don't allow downloading without permission).	N'utilisez que des enregistrements que vous avez le droit d'utiliser (les règles de YouTube interdisent le téléchargement sans autorisation).	Use solo grabaciones que tenga derecho a usar (las reglas de YouTube no permiten descargar sin autorización).
+Use só gravações que tem o direito de usar (as regras do YouTube e do Spotify não permitem descarregar sem autorização).	Only use recordings you have the right to use (YouTube's and Spotify's rules don't allow downloading without permission).	N'utilisez que des enregistrements que vous avez le droit d'utiliser (les règles de YouTube et de Spotify interdisent le téléchargement sans autorisation).	Use solo grabaciones que tenga derecho a usar (las reglas de YouTube y de Spotify no permiten descargar sin autorización).
 A descarregar o programa que busca o áudio…	Downloading the program that gets the audio…	Téléchargement du programme qui récupère l'audio…	Descargando el programa que obtiene el audio…
 A atualizar o programa que busca o áudio…	Updating the program that gets the audio…	Mise à jour du programme qui récupère l'audio…	Actualizando el programa que obtiene el audio…
 A buscar o áudio…	Getting the audio…	Récupération de l'audio…	Obteniendo el audio…
@@ -959,3 +965,28 @@ Marcar com este nome	Mark with this name	Marquer avec ce nom	Marcar con este nom
 + Nova parte	+ New part	+ Nouvelle partie	+ Nueva parte
 Escolhe dois compassos a partir de onde a música vai; diga que parte é (ou dê-lhe um nome) e depois arraste as bordas	Picks two bars from where the song is; say which part it is (or give it a name), then drag its edges	Choisit deux mesures à partir de l'endroit où en est la chanson ; dites quelle partie c'est (ou donnez-lui un nom), puis faites glisser ses bords	Elige dos compases desde donde va la canción; diga qué parte es (o dele un nombre) y luego arrastre los bordes
 Escolhido um trecho de dois compassos: diga em baixo que parte é. Também pode arrastar sobre a onda para escolher outro trecho.	Two bars chosen: say below which part it is. You can also drag over the wave to choose another stretch.	Deux mesures choisies : dites en dessous quelle partie c'est. Vous pouvez aussi glisser sur l'onde pour choisir un autre passage.	Elegidos dos compases: diga abajo qué parte es. También puede arrastrar sobre la onda para elegir otro tramo.
+Pode abrir a página no navegador, copiar a cifra e colá-la aqui:	You can open the page in the browser, copy the chart and paste it here:	Vous pouvez ouvrir la page dans le navigateur, copier la grille et la coller ici :	Puede abrir la página en el navegador, copiar los acordes y pegarlos aquí:
+Palco — a ler a cifra (esta janela fecha sozinha)	Palco — reading the chart (this window closes by itself)	Palco — lecture de la grille (cette fenêtre se ferme toute seule)	Palco — leyendo los acordes (esta ventana se cierra sola)
+Abrir a página	Open the page	Ouvrir la page	Abrir la página
+Cole aqui a cifra copiada	Paste the copied chart here	Collez ici la grille copiée	Pegue aquí los acordes copiados
+Ver a música	See the song	Voir le morceau	Ver la canción
+Todos os ficheiros	All files	Tous les fichiers	Todos los archivos
+PDF e imagens	PDF and images	PDF et images	PDF e imágenes
+Músicas, PDF e imagens	Songs, PDF and images	Morceaux, PDF et images	Canciones, PDF e imágenes
+Ecrã inteiro	Full screen	Plein écran	Pantalla completa
+O PDF abriu noutro programa: imprima a partir daí	The PDF opened in another program: print it from there	Le PDF s'est ouvert dans un autre programme : imprimez-le de là	El PDF se abrió en otro programa: imprímalo desde ahí
+procure no Spotify: música, artista ou álbum	search Spotify: song, artist or album	cherchez sur Spotify : chanson, artiste ou album	busque en Spotify: canción, artista o álbum
+Clique numa faixa para sacar o áudio:	Click a track to get its audio:	Cliquez sur un titre pour récupérer son audio :	Haga clic en una pista para obtener el audio:
+O spotDL encontra a mesma gravação no YouTube Music e guarda-a em MP3.	spotDL finds the same recording on YouTube Music and saves it as an MP3.	spotDL trouve le même enregistrement sur YouTube Music et l'enregistre en MP3.	spotDL encuentra la misma grabación en YouTube Music y la guarda en MP3.
+O spotDL encontra a mesma gravação no YouTube Music e guarda-a em MP3. Da primeira vez descarrega cerca de 170 MB de programas.	spotDL finds the same recording on YouTube Music and saves it as an MP3. The first time it downloads about 170 MB of programs.	spotDL trouve le même enregistrement sur YouTube Music et l'enregistre en MP3. La première fois, il télécharge environ 170 Mo de programmes.	spotDL encuentra la misma grabación en YouTube Music y la guarda en MP3. La primera vez descarga unos 170 MB de programas.
+o Spotify mudou a pesquisa; cole o link da faixa em vez disso	Spotify changed its search; paste the track's link instead	Spotify a changé sa recherche ; collez plutôt le lien du titre	Spotify cambió su búsqueda; pegue el enlace de la pista
+o Spotify pediu para esperar; tente daqui a pouco	Spotify asked to wait; try again in a while	Spotify demande d'attendre ; réessayez dans un moment	Spotify pidió esperar; inténtelo dentro de un rato
+A descarregar o spotDL (só desta vez)…	Downloading spotDL (only this once)…	Téléchargement de spotDL (cette fois seulement)…	Descargando spotDL (solo esta vez)…
+o spotDL chegou estragado; tente outra vez	spotDL arrived damaged; try again	spotDL est arrivé endommagé ; réessayez	spotDL llegó dañado; inténtelo de nuevo
+A encontrar a gravação…	Finding the recording…	Recherche de l'enregistrement…	Buscando la grabación…
+este link do Spotify não é de uma faixa; procure a música pelo nome	this Spotify link isn't a track; search for the song by name	ce lien Spotify n'est pas un titre ; cherchez la chanson par son nom	este enlace de Spotify no es de una pista; busque la canción por su nombre
+A descarregar o FFmpeg (só desta vez)…	Downloading FFmpeg (only this once)…	Téléchargement de FFmpeg (cette fois seulement)…	Descargando FFmpeg (solo esta vez)…
+não foi possível descarregar o FFmpeg ({})	couldn't download FFmpeg ({})	impossible de télécharger FFmpeg ({})	no se pudo descargar FFmpeg ({})
+o spotDL não conseguiu esta faixa ({})	spotDL couldn't get this track ({})	spotDL n'a pas pu récupérer ce titre ({})	spotDL no pudo obtener esta pista ({})
+O YouTube recusou; a tentar outra vez…	YouTube refused; trying again…	YouTube a refusé ; nouvel essai…	YouTube lo rechazó; intentándolo de nuevo…
+o YouTube recusou o áudio desta faixa; tente outra vez daqui a pouco	YouTube refused this track's audio; try again in a moment	YouTube a refusé le son de ce titre ; réessayez dans un moment	YouTube rechazó el audio de esta pista; inténtelo de nuevo en un momento

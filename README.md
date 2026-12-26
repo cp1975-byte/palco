@@ -23,6 +23,16 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.7.0
+
+- **One tap from search to song**: searching online lists the charts found on every site; tapping one on Cifra Club brings it straight into the app, without a browser. On the computer too (Windows), with the site's ads and trackers blocked.
+- **Spotify in the AI Studio** (computer): search Spotify by song, artist or link and tap a track; its audio is fetched with spotDL (which finds the same song on YouTube) and analysed like any other recording.
+- **Tablature**: the tab lines of an imported chart are kept, on the page and in the PDF, with the chords above; Style ▸ "Show tablature" hides them. Transposing changes the chords, not the tab, and the page says so. Opening a chart or backup with Palco hands it to the window already open.
+- **Windows**: the graphics card is used by default; choosing files and saving PDFs, images, charts, lists and backups opens the system's own window; printing opens the PDF ready to print; the screen stays on with a song open; the battery is shown; F11 is full screen; the window comes back where it was; PDFs, images and chart files can be dropped on it.
+- **Smoother**: panels, pages and scrolling move without jumps on the phone and the computer.
+- **YouTube links that failed**: audio downloads in the AI Studio try again by themselves when YouTube refuses, and keep the download program up to date.
+- **Android, only this time**: this APK is signed with a new key, so Android does not install it over an older Palco. First save a backup ("Save a backup to Google Drive, Dropbox…"), uninstall the old app, install this one and restore the backup from the file.
+
 ### 0.6.0
 
 - **New parts with your own names** in the AI Studio: "+ New part" marks two bars from where you are; besides the usual kinds, type a name ("Interlude", "Rap"…) and mark it. Each name gets its own colour and is the heading in the chart.
@@ -92,7 +102,7 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 ### 0.4.0
 
 - **Computer version (Linux; Windows to follow)**: the same app opens in a wide window on the PC, with a menu entry and icon (`packaging/linux/make-package.sh` builds the package).
-- **AI Studio (computer)**: give it an MP3/WAV (drop it on the window) or paste a link (YouTube and other sites, through yt-dlp). It separates the voice from the instruments, writes down the words, finds tempo, key, time and chords, and guesses the parts. Then it asks whether its chorus is right and you mark verses, chorus, bridge, solo… by dragging over the waveform with the mouse. "Create the song" adds the chord chart with the recording attached (and, if wanted, a copy without the voice for playing along).
+- **AI Studio (computer)**: give it an MP3/WAV (drop it on the window) or paste a link (YouTube and other sites, through yt-dlp), or search Spotify by song, artist or album and pick a track (through spotDL). It separates the voice from the instruments, writes down the words, finds tempo, key, time and chords, and guesses the parts. Then it asks whether its chorus is right and you mark verses, chorus, bridge, solo… by dragging over the waveform with the mouse. "Create the song" adds the chord chart with the recording attached (and, if wanted, a copy without the voice for playing along).
 - **AI Studio on the graphics card**: the voice separation and the lyrics run on the computer's graphics card (NVIDIA, AMD or Intel) when there is one — a 3-minute song now takes about 20 seconds instead of nearly four minutes. Without a card it still works on the processor.
 - **AI Studio, better chords and faster**: chords land on the syllable where they change and every line starts with its chord; the analysis skips the instrumental stretches (about a third faster, and fewer invented words).
 - **AI Studio, lyrics from the video**: with a YouTube link, lyrics written in the video's description are found and used (you can check or clear them).
@@ -168,7 +178,7 @@ it reads common file formats (ChordPro, `.onsong` text, OpenSong songs) so libra
                                                  # with --screenshot also: page2, fitpage, sheet, sheethalf
                                                  # (sheet/sheethalf print the current song to PDF and show it as sheet music)
 
-Songs are stored in the user data folder (`Palco/library.json`); exports go to `Documents/Palco`.
+Songs are stored in the user data folder (`Palco/library.json`); exports ask where to save, starting in `Documents/Palco`.
 
 ## Android
 
@@ -205,7 +215,7 @@ The AI Studio runs only on the computer. On first use it downloads three models 
 Whisper large-v3-turbo (words, run with whisper.cpp) and ChordMini's BTC chord model
 ([ChordMini](https://github.com/ptnghia-j/ChordMini), MIT, turned into ONNX and kept on this project's
 releases; its input, a constant-Q spectrum like librosa's, is worked out in Rust). Everything then works offline.
-Links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and, for YouTube, [Deno](https://deno.com) (both downloaded on first use); only use
+Links are fetched with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and, for YouTube, [Deno](https://deno.com) (both downloaded on first use). Spotify tracks are fetched with [spotDL](https://github.com/spotDL/spotify-downloader), which takes the audio of the matching track from YouTube Music, and [FFmpeg](https://ffmpeg.org) (about 170 MB on first use). Only use
 recordings you have the right to use.
 
     ./target/release/palco --analyse song.mp3 [models folder] [language]   # chart without the window
@@ -214,11 +224,11 @@ Sync between devices: the computer listens on TCP port 48732 and announces itsel
 (the same beacon port as the band link). The tablet sends its library; the computer merges it with
 what both had at the last sync (three-way) and both keep the result.
 
-Graphics card: the default build runs Whisper on the graphics card through Vulkan and the voice
+Graphics card: the normal build (`gpu` is on by default) runs Whisper on the graphics card through Vulkan and the voice
 separation through ONNX Runtime's WebGPU provider (Dawn, BSD-3-Clause; `libwebgpu_dawn.so` /
 `webgpu_dawn.dll` must sit next to the program). Both fall back to the processor; `PALCO_GPU=off`
 forces it, `PALCO_TIMES=1` prints how long each stage takes. Building it needs the Vulkan SDK (`VULKAN_SDK`) and
-libclang (`LIBCLANG_PATH`) for the whisper.cpp bindings; `cargo build --release --no-default-features`
+libclang (`LIBCLANG_PATH`) for the whisper.cpp bindings; `cargo build --no-default-features`
 builds without it. Recent SDKs' `glslc` refuse one of whisper.cpp's shaders when optimising; compile
 that shader without `-O`, drop the repeated `OpExecutionMode … RoundingModeRTE` and run `spirv-opt -O`.
 
@@ -244,6 +254,6 @@ Live check of the internet import (needs network): `cargo test --lib live_ -- --
 
 ## Credits
 
-- AI Studio, downloaded when first used (not part of this repository): [whisper.cpp](https://github.com/ggerganov/whisper.cpp) (MIT) with OpenAI Whisper weights (MIT); [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) with [Dawn](https://dawn.googlesource.com/dawn) for the graphics card (BSD-3-Clause, shipped with the computer version); the MDX-Net vocal model from [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) (MIT); [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense); [Deno](https://github.com/denoland/deno) (MIT).
+- AI Studio, downloaded when first used (not part of this repository): [whisper.cpp](https://github.com/ggerganov/whisper.cpp) (MIT) with OpenAI Whisper weights (MIT); [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) with [Dawn](https://dawn.googlesource.com/dawn) for the graphics card (BSD-3-Clause, shipped with the computer version); the MDX-Net vocal model from [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) (MIT); [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense); [Deno](https://github.com/denoland/deno) (MIT); [spotDL](https://github.com/spotDL/spotify-downloader) (MIT); [FFmpeg](https://ffmpeg.org) (GPL/LGPL, run as a separate program).
 - Backups from other apps are read with [SQLite](https://sqlite.org) (public domain) through [rusqlite](https://github.com/rusqlite/rusqlite) (MIT).
 - [Inter](https://github.com/rsms/inter) typeface by The Inter Project Authors, under the SIL Open Font License 1.1 (`assets/fonts/Inter-LICENSE.txt`).

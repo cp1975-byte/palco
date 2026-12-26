@@ -3013,7 +3013,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn a_chorus_given_once_is_sung_each_time() {
         // the lyrics give the chorus once; it is sung twice, misheard the
         // second time ("cantar" for "contar"), with a line the lyrics lack
@@ -3048,6 +3047,7 @@ mod tests {
         assert!(got.iter().all(|w| w.brk <= 1));
     }
 
+    #[test]
     fn a_part_the_person_named() {
         let w = |t: &str, s: f32| Word { text: t.into(), start: s, end: s + 0.8, brk: 0 };
         let words = vec![w("Sol", 1.0), w("nasceu", 2.0), w("Ah", 9.0), w("ah", 10.0)];

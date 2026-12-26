@@ -23,6 +23,16 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.7.0
+
+- **Um toque da pesquisa à música**: pesquisar online mostra a lista das cifras encontradas em todos os sites; tocar numa do Cifra Club traz a cifra logo para a app, sem navegador. Também no computador (Windows), com os anúncios e rastreadores do site bloqueados.
+- **Spotify no Estúdio AI** (computador): pesquise no Spotify por música, artista ou endereço e toque numa faixa; o áudio é obtido com o spotDL (que encontra a mesma música no YouTube) e analisado como qualquer outra gravação.
+- **Windows**: a placa gráfica é usada por omissão; escolher ficheiros e guardar PDF, imagens, cifras, listas e cópias abre a janela do próprio sistema; imprimir abre o PDF pronto a imprimir; o ecrã não se apaga com uma música aberta; a bateria aparece; F11 é ecrã inteiro; a janela volta ao sítio onde estava; pode largar nela PDF, imagens e cifras; abrir uma cifra ou cópia com o Palco leva-a à janela que já está aberta.
+- **Tablaturas**: as linhas de tablatura de uma cifra importada são mantidas, na página e no PDF, com os acordes por cima; Estilo ▸ "Mostrar tablaturas" esconde-as. A transposição muda os acordes, não a tablatura, e a página avisa disso.
+- **Mais fluido**: painéis, páginas e deslocamento movem-se sem saltos no telemóvel e no computador.
+- **Endereços do YouTube que falhavam**: no Estúdio AI, a obtenção do áudio tenta outra vez sozinha quando o YouTube recusa, e mantém atualizado o programa que o obtém.
+- **Android, só desta vez**: este APK está assinado com uma chave nova, por isso o Android não o instala por cima de um Palco antigo. Primeiro guarde uma cópia ("Guardar cópia no Google Drive, Dropbox…"), desinstale a app antiga, instale esta e restaure a cópia a partir do ficheiro.
+
 ### 0.6.0
 
 - **Partes novas com nomes seus** no Estúdio AI: "+ Nova parte" marca dois compassos a partir de onde está; além dos tipos habituais, escreva um nome ("Interlúdio", "Rap"…) e marque-o. Cada nome tem a sua cor e é o título na cifra.
@@ -92,7 +102,7 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 ### 0.4.0
 
 - **Versão para computador (Linux; Windows a seguir)**: a mesma app abre numa janela larga no PC, com entrada no menu e ícone (`packaging/linux/make-package.sh` cria o pacote).
-- **Estúdio IA (computador)**: dê-lhe um MP3/WAV (largue-o na janela) ou cole um link (YouTube e outros sites, através do yt-dlp). Separa a voz dos instrumentos, escreve a letra, encontra andamento, tom, compasso e acordes, e sugere as partes. Depois pergunta se o refrão que encontrou está certo, e marca versos, refrão, ponte, solo… arrastando com o rato sobre a onda. "Criar a música" acrescenta a cifra com a gravação anexada (e, se quiser, uma cópia sem a voz para tocar por cima).
+- **Estúdio IA (computador)**: dê-lhe um MP3/WAV (largue-o na janela) ou cole um link (YouTube e outros sites, através do yt-dlp), ou procure no Spotify por música, artista ou álbum e escolha a faixa (através do spotDL). Separa a voz dos instrumentos, escreve a letra, encontra andamento, tom, compasso e acordes, e sugere as partes. Depois pergunta se o refrão que encontrou está certo, e marca versos, refrão, ponte, solo… arrastando com o rato sobre a onda. "Criar a música" acrescenta a cifra com a gravação anexada (e, se quiser, uma cópia sem a voz para tocar por cima).
 - **Estúdio IA na placa gráfica**: a separação da voz e a letra são feitas na placa gráfica do computador (NVIDIA, AMD ou Intel) quando existe uma — uma música de 3 minutos demora agora cerca de 20 segundos em vez de quase quatro minutos. Sem placa continua a funcionar no processador.
 - **Estúdio IA, melhores acordes e mais rápido**: os acordes caem na sílaba onde mudam e cada linha começa com o seu acorde; a análise salta os trechos instrumentais (cerca de um terço mais rápida, e com menos palavras inventadas).
 - **Estúdio IA, letra a partir do vídeo**: com um link do YouTube, a letra escrita na descrição do vídeo é encontrada e usada (pode conferi-la ou limpá-la).
@@ -168,7 +178,7 @@ lê formatos de ficheiro comuns (ChordPro, texto `.onsong`, músicas OpenSong) p
                                                  # com --screenshot também: page2, fitpage, sheet, sheethalf
                                                  # (sheet/sheethalf imprimem a música atual em PDF e mostram-na como partitura)
 
-As músicas ficam na pasta de dados do utilizador (`Palco/library.json`); as exportações vão para `Documents/Palco`.
+As músicas ficam na pasta de dados do utilizador (`Palco/library.json`); as exportações perguntam onde guardar, a começar em `Documents/Palco`.
 
 ## Android
 
@@ -205,7 +215,7 @@ O Estúdio IA só funciona no computador. Na primeira utilização descarrega tr
 Whisper large-v3-turbo (letra, executado com whisper.cpp) e o modelo de acordes BTC do ChordMini
 ([ChordMini](https://github.com/ptnghia-j/ChordMini), MIT, convertido para ONNX e guardado nas releases
 deste projeto; a sua entrada, um espectro constant-Q como o do librosa, é calculada em Rust). A partir daí tudo funciona sem internet.
-Os links são descarregados com [yt-dlp](https://github.com/yt-dlp/yt-dlp) e, para o YouTube, [Deno](https://deno.com) (ambos descarregados na primeira utilização); use só
+Os links são descarregados com [yt-dlp](https://github.com/yt-dlp/yt-dlp) e, para o YouTube, [Deno](https://deno.com) (ambos descarregados na primeira utilização). As faixas do Spotify vêm pelo [spotDL](https://github.com/spotDL/spotify-downloader), que vai buscar o áudio da faixa correspondente ao YouTube Music, e pelo [FFmpeg](https://ffmpeg.org) (cerca de 170 MB na primeira utilização). Use só
 gravações que tem o direito de usar.
 
     ./target/release/palco --analyse song.mp3 [pasta dos modelos] [língua]   # cifra sem abrir a janela
@@ -214,11 +224,11 @@ Sincronização entre aparelhos: o computador escuta na porta TCP 48732 e anunci
 (a mesma porta de anúncio da ligação à banda). O tablet envia a sua biblioteca; o computador junta-a com
 o que ambos tinham na última sincronização (a três vias) e os dois ficam com o resultado.
 
-Placa gráfica: a compilação normal executa o Whisper na placa gráfica através do Vulkan e a separação
+Placa gráfica: a compilação normal (`gpu` vem ligado) executa o Whisper na placa gráfica através do Vulkan e a separação
 da voz através do WebGPU do ONNX Runtime (Dawn, BSD-3-Clause; `libwebgpu_dawn.so` /
 `webgpu_dawn.dll` tem de estar ao lado do programa). Ambos recorrem ao processador se for preciso; `PALCO_GPU=off`
 força-o, `PALCO_TIMES=1` mostra quanto demora cada etapa. Para compilar são precisos o Vulkan SDK (`VULKAN_SDK`) e a
-libclang (`LIBCLANG_PATH`) para as ligações ao whisper.cpp; `cargo build --release --no-default-features`
+libclang (`LIBCLANG_PATH`) para as ligações ao whisper.cpp; `cargo build --no-default-features`
 compila sem isso. O `glslc` dos SDKs recentes recusa um dos shaders do whisper.cpp ao otimizar; compile
 esse shader sem `-O`, retire o `OpExecutionMode … RoundingModeRTE` repetido e execute `spirv-opt -O`.
 
@@ -244,6 +254,6 @@ Verificação real da importação da internet (precisa de rede): `cargo test --
 
 ## Créditos
 
-- Estúdio IA, descarregado na primeira utilização (não faz parte deste repositório): [whisper.cpp](https://github.com/ggerganov/whisper.cpp) (MIT) com os pesos do Whisper da OpenAI (MIT); [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com [Dawn](https://dawn.googlesource.com/dawn) para a placa gráfica (BSD-3-Clause, incluído na versão para computador); o modelo de voz MDX-Net do [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) (MIT); [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense); [Deno](https://github.com/denoland/deno) (MIT).
+- Estúdio IA, descarregado na primeira utilização (não faz parte deste repositório): [whisper.cpp](https://github.com/ggerganov/whisper.cpp) (MIT) com os pesos do Whisper da OpenAI (MIT); [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) com [Dawn](https://dawn.googlesource.com/dawn) para a placa gráfica (BSD-3-Clause, incluído na versão para computador); o modelo de voz MDX-Net do [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) (MIT); [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense); [Deno](https://github.com/denoland/deno) (MIT); [spotDL](https://github.com/spotDL/spotify-downloader) (MIT); [FFmpeg](https://ffmpeg.org) (GPL/LGPL, usado como programa separado).
 - As cópias de outras apps são lidas com [SQLite](https://sqlite.org) (domínio público) através de [rusqlite](https://github.com/rusqlite/rusqlite) (MIT).
 - Tipo de letra [Inter](https://github.com/rsms/inter), de The Inter Project Authors, sob a SIL Open Font License 1.1 (`assets/fonts/Inter-LICENSE.txt`).

@@ -18,7 +18,7 @@ pub(crate) enum Line {
 /// Section names, "Key: G" and the like, directives, the title block.
 fn is_other(l: &str, in_header: bool) -> bool {
     let t = l.trim();
-    if in_header || t.is_empty() || t.starts_with('{') || t.starts_with('#') || t.ends_with(':') {
+    if in_header || crate::song::is_tab_line(t) || t.is_empty() || t.starts_with('{') || t.starts_with('#') || t.ends_with(':') {
         return true;
     }
     // "Key: G", "Tempo: 90"…

@@ -88,27 +88,7 @@ impl PalcoApp {
             return;
         }
         // phone: the system's save screen (Google Drive, Dropbox… when installed)
-        self.next_token += 1;
-        if crate::ime::save(self.next_token, &tmp.to_string_lossy(), &name, "application/zip") {
-            return;
-        }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        {
-            let start = self.export_dir.clone().unwrap_or_default();
-            if let Some(dest) = rfd::FileDialog::new().set_title(tr("Guardar cópia de segurança")).set_directory(start).set_file_name(&name).add_filter("Palco", &[BACKUP_EXT]).save_file() {
-                let msg = match std::fs::copy(&tmp, &dest) {
-                    Ok(_) => crate::tf!("Cópia guardada em {}", dest.display()),
-                    Err(e) => crate::tf!("Erro: {e}"),
-                };
-                let _ = std::fs::remove_file(&tmp);
-                self.toast(msg, now);
-            }
-            return;
-        }
-        #[allow(unreachable_code)]
-        {
-            self.toast(crate::tf!("Cópia guardada em {}", tmp.display()), now);
-        }
+        self.save_as(tmp, &name, "application/zip", now);
     }
 
     /// A picked file that is a Palco backup: show it in Restore (nothing changes yet).

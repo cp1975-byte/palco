@@ -121,6 +121,11 @@ pub fn apply(ctx: &egui::Context) {
     style.spacing.item_spacing = egui::vec2(8.0, 8.0);
     style.spacing.interact_size.y = 34.0;
     style.spacing.slider_width = 200.0;
+    // egui's own fades (menus, folding sections, scroll bars, tooltips)
+    style.animation_time = 0.15;
+    // thin scroll bars that widen under the mouse and leave no gutter
+    style.spacing.scroll = egui::style::ScrollStyle::floating();
+    crate::anim::install(ctx);
     use egui::{FontFamily, FontId, TextStyle};
     style.text_styles = [
         (TextStyle::Small, FontId::new(12.0, FontFamily::Proportional)),

@@ -7,6 +7,7 @@
 
 use super::panels::primary_button;
 use super::*;
+use crate::spotify;
 use crate::studio::{self, Analysis, Part, Section};
 use crate::studio_engine::{self as engine, Msg};
 use std::path::Path;
@@ -30,8 +31,10 @@ pub(crate) struct StudioState {
     dl_progress: f32,
     dl_cancel: Option<Arc<AtomicBool>>,
     // the analysis running
-    job: Option<Receiver<Msg>>,
+    pub(super) job: Option<Receiver<Msg>>,
     step: &'static str,
+    /// what the analysis runs on, once known: a graphics card's name, or None = the processor
+    card: Option<Option<String>>,
     progress: f32,
     cancel: Option<Arc<AtomicBool>>,
     started: f64,
@@ -64,6 +67,12 @@ pub(crate) struct StudioState {
     link_step: String,
     link_progress: f32,
     link_cancel: Option<Arc<AtomicBool>>,
+    // the Spotify search: what was typed, the answer on its way, the tracks found
+    spot_query: String,
+    spot_job: Option<Receiver<Result<Vec<spotify::Track>, String>>>,
+    spot_found: Option<Vec<spotify::Track>>,
+    /// title and artist of the track being fetched, for when its file arrives
+    spot_pick: Option<(String, String)>,
     // the right lyrics, if the person has them, and the words as heard
     lyrics: String,
     heard: Vec<studio::Word>,
@@ -127,6 +136,22 @@ fn models_dir() -> PathBuf {
 fn mmss(t: f32) -> String {
     let t = t.max(0.0) as u32;
     format!("{}:{:02}", t / 60, t % 60)
+}
+
+/// One track found on Spotify: title, artist and album, length. True = clicked.
+fn track_row(ui: &mut Ui, t: &spotify::Track) -> bool {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().min(700.0), 46.0), Sense::click());
+    if !ui.is_rect_visible(r) {
+        return resp.clicked();
+    }
+    let hover = resp.hovered();
+    ui.painter().rect(r, CornerRadius::same(8), if hover { Color32::from_rgb(0x1F, 0x33, 0x31) } else { Color32::from_rgb(0x2A, 0x2A, 0x2D) }, Stroke::new(1.0_f32, if hover { APP_COLOR } else { MENU_DARK_STROKE }), egui::StrokeKind::Inside);
+    let text = ui.painter().with_clip_rect(r.with_max_x(r.right() - 64.0).intersect(ui.clip_rect()));
+    text.text(r.left_top() + vec2(12.0, 5.0), Align2::LEFT_TOP, &t.title, FontId::proportional(16.0), Color32::WHITE);
+    let under = if t.album.is_empty() { t.artist.clone() } else { format!("{} · {}", t.artist, t.album) };
+    text.text(r.left_bottom() + vec2(12.0, -5.0), Align2::LEFT_BOTTOM, under, FontId::proportional(13.0), DARK_LABEL);
+    ui.painter().text(r.right_center() - vec2(12.0, 0.0), Align2::RIGHT_CENTER, mmss(t.seconds as f32), FontId::proportional(14.0), DARK_LABEL);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
 fn part_color(p: Part) -> Color32 {
@@ -325,7 +350,8 @@ impl PalcoApp {
                         self.studio.step = s;
                         self.studio.progress = p;
                     }
-                    Msg::Done(r) => fin = Some(*r),
+                    Msg::Card(c) => self.studio.card = Some(c),
+                Msg::Done(r) => fin = Some(*r),
                 }
             }
             if let Some(r) = fin {
@@ -352,10 +378,17 @@ impl PalcoApp {
             if let Some(r) = fin {
                 self.studio.link_job = None;
                 self.studio.link_cancel = None;
+                let pick = self.studio.spot_pick.take();
                 match r {
                     Ok((p, desc)) => {
                         self.studio.link.clear();
                         self.studio_set_file(p);
+                        if let Some((title, artist)) = pick {
+                            self.studio.title = title;
+                            self.studio.artist = artist;
+                        }
+                        self.studio.spot_query.clear();
+                        self.studio.spot_found = None;
                         // the video's description often has the lyrics: offer them
                         if let Some(l) = desc.as_deref().and_then(studio::lyrics_from_description) {
                             self.studio.lyrics = l;
@@ -366,6 +399,16 @@ impl PalcoApp {
                 }
             }
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        }
+        if let Some(rx) = &self.studio.spot_job {
+            if let Ok(r) = rx.try_recv() {
+                self.studio.spot_job = None;
+                match r {
+                    Ok(found) => self.studio.spot_found = Some(found),
+                    Err(e) => self.studio.error = Some(e),
+                }
+            }
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         if let Some(rx) = &self.studio.picker {
             if let Ok(r) = rx.try_recv() {
@@ -507,21 +550,17 @@ impl PalcoApp {
                     }
                 });
             } else {
+                self.studio_spotify(ui);
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     let edit = ui.add(egui::TextEdit::singleline(&mut self.studio.link).hint_text(tr("ou cole um link (YouTube ou outro site)")).desired_width(470.0));
                     let go = ui.add_enabled(engine::is_link(&self.studio.link), egui::Button::new(tr("Buscar o áudio"))).clicked()
                         || (edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && engine::is_link(&self.studio.link));
                     if go {
-                        let c = Arc::new(AtomicBool::new(false));
-                        let out = dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("Palco").join("gravacoes");
-                        self.studio.link_job = Some(engine::fetch_link(self.studio.link.clone(), out, models_dir(), c.clone()));
-                        self.studio.link_cancel = Some(c);
-                        self.studio.link_step = tr("A preparar…").into();
-                        self.studio.link_progress = 0.0;
-                        self.studio.error = None;
+                        self.studio_fetch(self.studio.link.clone(), None);
                     }
                 });
-                ui.label(RichText::new(tr("Use só gravações que tem o direito de usar (as regras do YouTube não permitem descarregar sem autorização).")).size(12.0).color(DARK_LABEL));
+                ui.label(RichText::new(tr("Use só gravações que tem o direito de usar (as regras do YouTube e do Spotify não permitem descarregar sem autorização).")).size(12.0).color(DARK_LABEL));
             }
             ui.add_space(12.0);
             if self.studio.path.is_some() {
@@ -580,6 +619,71 @@ impl PalcoApp {
         });
     }
 
+    /// Fetch the audio of a link: a Spotify track through spotDL, anything
+    /// else through yt-dlp. `pick` = the title and artist already known.
+    fn studio_fetch(&mut self, link: String, pick: Option<(String, String)>) {
+        let c = Arc::new(AtomicBool::new(false));
+        let out = dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("Palco").join("gravacoes");
+        self.studio.link_job = Some(if spotify::is_spotify(&link) {
+            spotify::fetch(link, out, models_dir(), c.clone())
+        } else {
+            engine::fetch_link(link, out, models_dir(), c.clone())
+        });
+        self.studio.link_cancel = Some(c);
+        self.studio.link_step = tr("A preparar…").into();
+        self.studio.link_progress = 0.0;
+        self.studio.spot_pick = pick;
+        self.studio.error = None;
+    }
+
+    /// Search Spotify by song, artist or album; one click on a track fetches it.
+    fn studio_spotify(&mut self, ui: &mut Ui) {
+        let searching = self.studio.spot_job.is_some();
+        ui.horizontal(|ui| {
+            let edit = ui.add(egui::TextEdit::singleline(&mut self.studio.spot_query).hint_text(tr("procure no Spotify: música, artista ou álbum")).desired_width(470.0));
+            let ready = !searching && !self.studio.spot_query.trim().is_empty();
+            let go = ui.add_enabled(ready, egui::Button::new(tr("Procurar"))).clicked() || (ready && edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
+            if searching {
+                ui.spinner();
+            }
+            if go {
+                let q = self.studio.spot_query.trim().to_string();
+                self.studio.error = None;
+                self.studio.spot_found = None;
+                if engine::is_link(&q) || spotify::is_spotify(&q) {
+                    self.studio_fetch(q, None);
+                } else {
+                    self.studio.spot_job = Some(spotify::search(q));
+                }
+            }
+        });
+        let mut picked = None;
+        if let Some(found) = &self.studio.spot_found {
+            if found.is_empty() {
+                ui.label(RichText::new(tr("Sem resultados")).color(DARK_LABEL));
+            } else {
+                ui.label(RichText::new(tr("Clique numa faixa para sacar o áudio:")).color(Color32::WHITE));
+                egui::ScrollArea::vertical().id_salt("spotify_found").max_height(300.0).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    for t in found {
+                        if track_row(ui, t) {
+                            picked = Some(t.clone());
+                        }
+                    }
+                });
+                let note = if spotify::ready(&models_dir()) {
+                    tr("O spotDL encontra a mesma gravação no YouTube Music e guarda-a em MP3.")
+                } else {
+                    tr("O spotDL encontra a mesma gravação no YouTube Music e guarda-a em MP3. Da primeira vez descarrega cerca de 170 MB de programas.")
+                };
+                ui.label(RichText::new(note).size(12.0).color(DARK_LABEL));
+            }
+        }
+        if let Some(t) = picked {
+            self.studio_fetch(t.url, Some((t.title, t.artist)));
+        }
+    }
+
     fn studio_running(&mut self, ui: &mut Ui, now: f64) {
         ui.set_max_width(720.0);
         card(ui, |ui| {
@@ -589,6 +693,15 @@ impl PalcoApp {
             if self.studio.progress > 0.05 {
                 let left = el / self.studio.progress as f64 * (1.0 - self.studio.progress as f64);
                 ui.label(RichText::new(crate::tf!("Falta cerca de {t}", t = mmss(left as f32))).color(DARK_LABEL));
+            }
+            match &self.studio.card {
+                Some(Some(name)) => {
+                    ui.label(RichText::new(crate::tf!("A usar a placa gráfica: {name}")).size(13.0).color(DARK_LABEL));
+                }
+                Some(None) => {
+                    ui.label(RichText::new(tr("A usar o processador (sem placa gráfica demora mais)")).size(13.0).color(DARK_LABEL));
+                }
+                None => {}
             }
             if ui.button(tr("Cancelar")).clicked() {
                 if let Some(c) = &self.studio.cancel {
