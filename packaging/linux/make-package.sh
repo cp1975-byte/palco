@@ -27,7 +27,7 @@ Install:  ./install.sh          (adds Palco to the applications menu)
 Or run it straight away:  ./palco
 Remove:   ./install.sh --remove
 
-Needs the ALSA sound library (libasound2) and the Vulkan loader (libvulkan1),
+Needs the ALSA sound library (libasound2), the Vulkan loader (libvulkan1) and curl,
 present on almost every desktop. The AI Studio uses the graphics card when there is one (any make); keep
 libwebgpu_dawn.so in the same folder as palco.
 The AI Studio downloads its models (about 640 MB) the first time it is used.

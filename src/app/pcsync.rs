@@ -101,7 +101,7 @@ fn serve_one(mut sock: TcpStream, tx: Sender<Request>, ctx: egui::Context, dir: 
     sync::send_msg(&mut sock, &reply)?;
     if reply.ok {
         sync::send_files(&mut sock, &files)?;
-        sync::read_files(&mut sock, &dir, &reply.need)?;
+        sync::read_files(&mut sock, &dir, &reply.need, sync::KEEPS_AUDIO)?;
     }
     Ok(())
 }
@@ -125,7 +125,7 @@ fn start_client(addr: String, hello: Hello, files: HashMap<String, PathBuf>, dir
                     _ => reply.error,
                 });
             }
-            sync::read_files(&mut s, &dir, &reply.sending).map_err(|e| e.to_string())?;
+            sync::read_files(&mut s, &dir, &reply.sending, sync::KEEPS_AUDIO).map_err(|e| e.to_string())?;
             let send: Vec<(String, PathBuf)> = reply.need.iter().map(|n| (n.clone(), files.get(n).cloned().unwrap_or_default())).collect();
             sync::send_files(&mut s, &send).map_err(|e| e.to_string())?;
             Ok(reply)
@@ -233,15 +233,7 @@ impl PalcoApp {
         let (merged, new_base, summary) = sync::merge(&sync::to_wire(&self.lib), &h.lib, &base);
         let mine = sync::local_files(&self.lib);
         let theirs: std::collections::HashSet<String> = h.have_files.iter().cloned().collect();
-        let mut sending = Vec::new();
-        let mut need = Vec::new();
-        for f in sync::files_of(&merged) {
-            match (mine.get(&f), theirs.contains(&f)) {
-                (Some(p), false) => sending.push((f, p.clone())),
-                (None, true) => need.push(f),
-                _ => {}
-            }
-        }
+        let (sending, need) = sync::plan_files(&merged, &mine, &theirs, h.audio, sync::KEEPS_AUDIO);
         let dir = self.sync_files_dir();
         let _ = std::fs::create_dir_all(&dir);
         self.apply_synced(&merged, &dir, now);
@@ -287,6 +279,7 @@ impl PalcoApp {
             pin: pin.trim().to_string(),
             lib: sync::to_wire(&self.lib),
             have_files: files.keys().cloned().collect(),
+            audio: sync::KEEPS_AUDIO,
         };
         self.sync.client_addr = addr.clone();
         self.sync.pin_text = pin;
@@ -320,7 +313,7 @@ impl PalcoApp {
 
     pub(super) fn sync_panel(&mut self, ui: &mut Ui, now: f64) {
         let ctx = ui.ctx().clone();
-        ui.label(RichText::new(tr("O computador e o tablet ficam com as mesmas músicas, alinhamentos e anexos, pela rede WiFi ou pelo cabo USB (sem nuvem). O que muda de um lado passa para o outro; o que se apaga vai para a reciclagem.")).color(DARK_LABEL));
+        ui.label(RichText::new(tr("O computador e o tablet ficam com as mesmas músicas, alinhamentos e anexos, pela rede WiFi ou pelo cabo USB (sem nuvem). O que muda de um lado passa para o outro; o que se apaga vai para a reciclagem. As gravações de áudio ficam só no computador.")).color(DARK_LABEL));
         let hint = if cfg!(any(target_os = "android", target_os = "ios")) { tr("Tablet") } else { tr("Computador") };
         ui.horizontal(|ui| {
             ui.label(tr("Nome deste aparelho"));
@@ -479,6 +472,7 @@ mod tests {
         std::fs::create_dir_all(&pc_dir).unwrap();
         std::fs::create_dir_all(&tab_dir).unwrap();
         std::fs::write(pc_dir.join("pc.pdf"), b"from pc").unwrap();
+        std::fs::write(pc_dir.join("pc.mp3"), b"stays here").unwrap();
         std::fs::write(tab_dir.join("tab.mp3"), b"from tablet").unwrap();
         let attach = |l: &mut Library, id: u64, path: PathBuf| {
             l.song_mut(id).unwrap().files.push(crate::song::Attachment { name: "f".into(), path: path.to_string_lossy().into_owned(), kind: crate::sheet::kind_of(&path) });
@@ -486,6 +480,7 @@ mod tests {
         let mut pc = Library::default();
         let a = pc.add_song("A\nfrom the computer".into());
         attach(&mut pc, a, pc_dir.join("pc.pdf"));
+        attach(&mut pc, a, pc_dir.join("pc.mp3"));
         let mut tab = Library::default();
         let b = tab.add_song("B\nfrom the tablet".into());
         attach(&mut tab, b, tab_dir.join("tab.mp3"));
@@ -500,14 +495,14 @@ mod tests {
             serve_one(sock, tx, c2, d2).unwrap();
         });
         let files = sync::local_files(&tab);
-        let hello = Hello { version: VERSION, device: "t1".into(), name: "Tablet".into(), pin: "1234".into(), lib: sync::to_wire(&tab), have_files: files.keys().cloned().collect() };
+        let hello = Hello { version: VERSION, device: "t1".into(), name: "Tablet".into(), pin: "1234".into(), lib: sync::to_wire(&tab), have_files: files.keys().cloned().collect(), audio: false };
         let done = start_client(addr, hello, files, tab_dir.clone(), ctx);
         // the computer's side of sync_answer
         let req: Request = rx.recv_timeout(Duration::from_secs(10)).unwrap();
         let (merged, _, summary) = sync::merge(&sync::to_wire(&pc), &req.hello.lib, &Default::default());
         let mine = sync::local_files(&pc);
-        let sending: Vec<(String, PathBuf)> = mine.iter().filter(|(n, _)| !req.hello.have_files.contains(n)).map(|(n, p)| (n.clone(), p.clone())).collect();
-        let need: Vec<String> = req.hello.have_files.iter().filter(|n| !mine.contains_key(*n)).cloned().collect();
+        let theirs = req.hello.have_files.iter().cloned().collect();
+        let (sending, need) = sync::plan_files(&merged, &mine, &theirs, req.hello.audio, true);
         sync::apply(&mut pc, &merged, &pc_dir);
         let reply = Reply { ok: true, lib: merged, need, sending: sending.iter().map(|s| s.0.clone()).collect(), summary, ..Default::default() };
         req.answer.send((reply, sending)).unwrap();
@@ -517,6 +512,7 @@ mod tests {
         assert_eq!(pc.songs.len(), 2);
         assert_eq!(tab.songs.len(), 2);
         assert_eq!(std::fs::read(tab_dir.join("pc.pdf")).unwrap(), b"from pc");
+        assert!(!tab_dir.join("pc.mp3").exists(), "the recording stays on the computer");
         assert_eq!(std::fs::read(pc_dir.join("tab.mp3")).unwrap(), b"from tablet");
         let b_on_pc = pc.songs.iter().find(|s| s.text.starts_with('B')).unwrap();
         assert_eq!(b_on_pc.files[0].path, pc_dir.join("tab.mp3").to_string_lossy());

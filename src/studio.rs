@@ -3019,7 +3019,7 @@ mod tests {
         let w = |t: &str, s: f32| Word { text: t.into(), start: s, end: s + 0.4, brk: 0 };
         let mut heard = Vec::new();
         let mut t = 1.0;
-        let mut say = |line: &str, heard: &mut Vec<Word>, t: &mut f32| {
+        let say = |line: &str, heard: &mut Vec<Word>, t: &mut f32| {
             for x in line.split_whitespace() {
                 heard.push(w(x, *t));
                 *t += 0.5;

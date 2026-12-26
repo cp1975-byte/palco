@@ -473,7 +473,9 @@ fn cloud_get(dav: &Dav, have: &std::collections::HashSet<String>) -> Result<(Lib
     for s in &lib.songs {
         for f in &s.files {
             let name = file_name(&f.path);
-            if !have.contains(&name) {
+            // a tablet doesn't want the recordings, from the cloud either
+            let wanted = crate::sync::KEEPS_AUDIO || !crate::sync::is_audio(&name);
+            if wanted && !have.contains(&name) {
                 if let Ok(Some(b)) = dav.get(&format!("anexos/{name}")) {
                     files.push((name, b));
                 }

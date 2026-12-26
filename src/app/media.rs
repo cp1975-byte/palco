@@ -1005,7 +1005,10 @@ impl PalcoApp {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(kind).color(APP_COLOR).strong());
                 ui.label(&f.name);
-                if ui.small_button(tr("Tirar")).clicked() {
+                // recordings don't travel: here it is only a mention of the computer's
+                if f.kind == FileKind::Audio && !crate::sync::KEEPS_AUDIO && !Path::new(&f.path).is_file() {
+                    ui.label(RichText::new(tr("(fica só no computador)")).color(DARK_LABEL));
+                } else if ui.small_button(tr("Tirar")).clicked() {
                     remove = Some(i);
                 }
             });
@@ -1113,8 +1116,9 @@ impl PalcoApp {
         }
     }
 
+    /// The song's recording, if it is on this device (tablets don't get the computer's).
     fn track_of(song: &Song) -> Option<String> {
-        song.files.iter().find(|f| f.kind == FileKind::Audio).map(|f| f.path.clone())
+        song.files.iter().find(|f| f.kind == FileKind::Audio && Path::new(&f.path).is_file()).map(|f| f.path.clone())
     }
 
     fn load_track_for(&mut self, id: u64) {

@@ -126,3 +126,5 @@ jobs:
             dist/*.rpm
             dist/*.AppImage
             dist/*.pkg.tar.zst
+          # packages already attached by hand stay
+          overwrite_files: false

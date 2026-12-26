@@ -1,6 +1,6 @@
 [package]
 name = "palco"
-version = "0.7.1"
+version = "0.7.2"
 edition = "2021"
 description = "Songbook app for musicians: chord charts, sets, transpose, metronome and autoscroll"
 license = "MIT"
@@ -25,6 +25,18 @@ assets = [
 "libvulkan.so.1()(64bit)" = "*"
 "libstdc++.so.6()(64bit)" = "*"
 "libc.so.6(GLIBC_2.39)(64bit)" = "*"
+# opened while running: the window, and curl for the chord sites
+"libEGL.so.1()(64bit)" = "*"
+"libGL.so.1()(64bit)" = "*"
+"libX11.so.6()(64bit)" = "*"
+"libX11-xcb.so.1()(64bit)" = "*"
+"libXcursor.so.1()(64bit)" = "*"
+"libXi.so.6()(64bit)" = "*"
+"libxkbcommon.so.0()(64bit)" = "*"
+"libxkbcommon-x11.so.0()(64bit)" = "*"
+"libwayland-client.so.0()(64bit)" = "*"
+"libwayland-egl.so.1()(64bit)" = "*"
+"curl" = "*"
 
 [lib]
 name = "palco"

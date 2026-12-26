@@ -23,6 +23,11 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.7.2
+
+- **As gravações ficam no computador**: a sincronização (WiFi ou cabo USB) e a nuvem continuam a levar cifras, alinhamentos, PDF e imagens para o tablet ou telemóvel, mas já não levam os ficheiros de áudio. O computador mantém as suas gravações mesmo que a cifra seja alterada no tablet.
+- **Pacotes Linux completos**: o `.deb`, o `.rpm` e o pacote Arch já trazem tudo o que a app precisa, incluindo o que a importação de cifras da internet usa.
+
 ### 0.7.1
 
 - **Ficheiros do computador no tablet**: partituras, PDF e áudios anexados num computador Windows já abrem no tablet depois de sincronizar, restaurar uma cópia ou usar a nuvem. Se faltavam, sincronize mais uma vez.
@@ -116,7 +121,7 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 - **Estúdio IA, melhores acordes e mais rápido**: os acordes caem na sílaba onde mudam e cada linha começa com o seu acorde; a análise salta os trechos instrumentais (cerca de um terço mais rápida, e com menos palavras inventadas).
 - **Estúdio IA, letra a partir do vídeo**: com um link do YouTube, a letra escrita na descrição do vídeo é encontrada e usada (pode conferi-la ou limpá-la).
 - **Estúdio IA, a letra certa**: cole a letra que tem e a app põe cada palavra onde foi cantada, mantém as suas linhas, encontra refrão, pré-refrão e ponte a partir das estrofes, e põe os acordes por cima.
-- **Computador e tablet** (Utilitários): as mesmas músicas, alinhamentos e anexos nos dois por WiFi, sem nuvem — emparelhe uma vez com um código de 4 algarismos. Uma mudança de um lado chega ao outro, uma música apagada vai para a reciclagem nos dois, e se ambos mudaram a mesma música ficam as duas versões. Um aparelho também pode controlar o outro (mesma música, página e posição).
+- **Computador e tablet** (Utilitários): as mesmas músicas, alinhamentos e anexos nos dois por WiFi, sem nuvem — emparelhe uma vez com um código de 4 algarismos. Uma mudança de um lado chega ao outro (as gravações de áudio ficam no computador), uma música apagada vai para a reciclagem nos dois, e se ambos mudaram a mesma música ficam as duas versões. Um aparelho também pode controlar o outro (mesma música, página e posição).
 
 ### 0.3.0
 

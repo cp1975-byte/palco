@@ -23,6 +23,11 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.7.2
+
+- **Recordings stay on the computer**: syncing (WiFi or USB cable) and the cloud still bring charts, sets, PDFs and images to the tablet or phone, but no longer the audio files. The computer keeps its recordings even when the chart is changed on the tablet.
+- **Linux packages complete**: the `.deb`, `.rpm` and Arch packages now bring everything the app needs, including what importing chord charts from the web uses.
+
 ### 0.7.1
 
 - **Files from the computer on the tablet**: sheet music, PDFs and audio attached on a Windows computer now open on the tablet after syncing, restoring a backup or using the cloud. If they were missing, sync once more.
@@ -116,7 +121,7 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 - **AI Studio, better chords and faster**: chords land on the syllable where they change and every line starts with its chord; the analysis skips the instrumental stretches (about a third faster, and fewer invented words).
 - **AI Studio, lyrics from the video**: with a YouTube link, lyrics written in the video's description are found and used (you can check or clear them).
 - **AI Studio, right lyrics**: paste the lyrics you have and the app lays each word where it was sung, keeps your lines, finds chorus, pre-chorus and bridge from the stanzas, and puts the chords above.
-- **Computer and tablet** (Utilities): the same songs, sets and attachments on both over the WiFi, no cloud — pair once with a 4-digit code. A change on one side reaches the other, a deleted song goes to the recycle bin on both, and if both changed the same song both versions are kept. One device can also control the other (same song, page and position).
+- **Computer and tablet** (Utilities): the same songs, sets and attachments on both over the WiFi, no cloud — pair once with a 4-digit code. A change on one side reaches the other (audio recordings stay on the computer), a deleted song goes to the recycle bin on both, and if both changed the same song both versions are kept. One device can also control the other (same song, page and position).
 
 ### 0.3.0
 

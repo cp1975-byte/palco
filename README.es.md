@@ -23,6 +23,11 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.7.2
+
+- **Las grabaciones se quedan en el ordenador**: la sincronización (WiFi o cable USB) y la nube siguen llevando cifrados, repertorios, PDF e imágenes a la tableta o al móvil, pero ya no los archivos de audio. El ordenador conserva sus grabaciones aunque el cifrado se cambie en la tableta.
+- **Paquetes de Linux completos**: el `.deb`, el `.rpm` y el paquete de Arch ya traen todo lo que la app necesita, incluido lo que usa la importación de cifrados de internet.
+
 ### 0.7.1
 
 - **Archivos del ordenador en la tableta**: partituras, PDF y audios adjuntos en un ordenador Windows ya se abren en la tableta tras sincronizar, restaurar una copia o usar la nube. Si faltaban, sincronice una vez más.
@@ -116,7 +121,7 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 - **Estudio IA, mejores acordes y más rápido**: los acordes caen en la sílaba donde cambian y cada línea empieza con su acorde; el análisis se salta los tramos instrumentales (aproximadamente un tercio más rápido, y con menos palabras inventadas).
 - **Estudio IA, letra a partir del vídeo**: con un enlace de YouTube, la letra escrita en la descripción del vídeo se encuentra y se usa (puede revisarla o borrarla).
 - **Estudio IA, la letra correcta**: pegue la letra que tiene y la app coloca cada palabra donde se cantó, conserva sus líneas, encuentra estribillo, pre-estribillo y puente a partir de las estrofas, y pone los acordes encima.
-- **Ordenador y tableta** (Utilidades): las mismas canciones, repertorios y adjuntos en ambos por WiFi, sin nube — se emparejan una vez con un código de 4 cifras. Un cambio en un lado llega al otro, una canción borrada va a la papelera en ambos, y si los dos cambiaron la misma canción se conservan las dos versiones. Un dispositivo también puede controlar el otro (misma canción, página y posición).
+- **Ordenador y tableta** (Utilidades): las mismas canciones, repertorios y adjuntos en ambos por WiFi, sin nube — se emparejan una vez con un código de 4 cifras. Un cambio en un lado llega al otro (las grabaciones de audio se quedan en el ordenador), una canción borrada va a la papelera en ambos, y si los dos cambiaron la misma canción se conservan las dos versiones. Un dispositivo también puede controlar el otro (misma canción, página y posición).
 
 ### 0.3.0
 
