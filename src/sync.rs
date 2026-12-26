@@ -58,8 +58,13 @@ pub struct Base {
     pub sets: BTreeMap<String, u64>,
 }
 
+/// Both separators count: a library written on Windows is read on Android,
+/// where `\` would otherwise be an ordinary letter of the name.
 pub fn file_name(path: &str) -> String {
-    std::path::Path::new(path).file_name().and_then(|n| n.to_str()).unwrap_or("f").to_string()
+    match path.rsplit(['/', '\\']).next() {
+        Some(n) if !n.is_empty() && n != "." && n != ".." => n.to_string(),
+        _ => "f".to_string(),
+    }
 }
 
 fn set_key(s: &SongSet) -> String {
@@ -335,6 +340,9 @@ pub struct Hello {
 pub struct Reply {
     pub ok: bool,
     pub error: String,
+    /// why not, for the tablet to say in its own language (0 = see `error`)
+    #[serde(default)]
+    pub refusal: u8,
     pub lib: WireLib,
     /// files the computer wants from the tablet
     pub need: Vec<String>,
@@ -343,6 +351,9 @@ pub struct Reply {
     pub summary: Summary,
     pub name: String,
 }
+
+pub const WRONG_PIN: u8 = 1;
+pub const OTHER_VERSION: u8 = 2;
 
 const MAX_MSG: usize = 512 << 20;
 
@@ -422,6 +433,34 @@ mod tests {
         let mut v: Vec<String> = l.songs.iter().map(|s| s.text.clone()).collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn file_names_from_any_system() {
+        assert_eq!(file_name(r"C:\Users\Ana\AppData\Roaming\Palco\anexos\folha 1.pdf"), "folha 1.pdf");
+        assert_eq!(file_name("/data/user/0/org.palco.app/files/anexos/folha.png"), "folha.png");
+        assert_eq!(file_name("folha.png"), "folha.png");
+        for bad in ["", "/", r"C:\x\..", "a/.."] {
+            assert_eq!(file_name(bad), "f", "{bad}");
+        }
+    }
+
+    /// The tablet must look for a computer's attachment in its own folder.
+    #[test]
+    fn a_windows_attachment_lands_in_the_local_folder() {
+        let mut pc = Library::default();
+        let id = pc.add_song("Uma\n\n[C]la\n".into());
+        pc.song_mut(id).unwrap().files.push(crate::song::Attachment { name: "Folha".into(), path: r"C:\Palco\anexos\folha.png".into(), kind: crate::sheet::FileKind::Image });
+        ensure_uids(&mut pc);
+        let mut wire = to_wire(&pc);
+        // as an older version sends it: the whole Windows path
+        for s in &mut wire.songs {
+            s.song.files[0].path = r"C:\Palco\anexos\folha.png".into();
+        }
+        let dir = std::path::Path::new("anexos-do-tablet");
+        let mut tablet = Library::default();
+        apply(&mut tablet, &wire, dir);
+        assert_eq!(std::path::Path::new(&tablet.songs[0].files[0].path), dir.join("folha.png"));
     }
 
     #[test]

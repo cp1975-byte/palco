@@ -475,8 +475,9 @@ impl PalcoApp {
     fn studio_create(&mut self, now: f64, text: String) {
         let id = self.lib.add_song(text);
         let dir = self.files_dir();
+        let mut lost = None;
         if let Some(src) = self.studio.path.clone() {
-            let _ = self.lib.attach(id, &src, &dir);
+            lost = self.lib.attach_copy(id, &src, &dir).err();
         }
         if let Some(band) = self.studio.band_file.take() {
             let named = std::env::temp_dir().join(format!("{} ({}).wav", if self.studio.title.trim().is_empty() { "Palco" } else { self.studio.title.trim() }, tr("sem voz")));
@@ -488,7 +489,10 @@ impl PalcoApp {
         self.studio_stop_sound();
         self.studio = StudioState::default();
         self.open_song(id, now);
-        self.toast(tr("Música criada a partir da gravação"), now);
+        match lost {
+            None => self.toast(tr("Música criada a partir da gravação"), now),
+            Some(e) => self.toast(crate::tf!("Música criada, mas a gravação não ficou guardada: {e}"), now),
+        }
     }
 
     // ------------------------------------------------------------ screen

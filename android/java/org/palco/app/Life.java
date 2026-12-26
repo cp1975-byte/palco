@@ -88,7 +88,13 @@ public class Life {
         });
     }
 
-    /** The system bars moved with nothing touched (light/dark change): draw again around them. */
+    /**
+     * The system bars moved with nothing touched (light/dark change): draw again around them.
+     *
+     * Coming back with Android's own panel open, the app is told about the bars while they are
+     * still moving and never about where they stop, so the screen stayed too low. Laying the
+     * view out once more, when the window has the focus again, makes Android say it anew.
+     */
     static void followBars(final View decor) {
         final Rect last = new Rect();
         final Runnable draw = new Runnable() {
@@ -96,6 +102,20 @@ public class Life {
                 Ime.onKey(0);
             }
         };
+        final Runnable settle = new Runnable() {
+            public void run() {
+                ViewGroup c = decor.findViewById(android.R.id.content);
+                if (c != null && c.getChildCount() > 0) c.getChildAt(0).requestLayout();
+                decor.postDelayed(draw, 60);
+            }
+        };
+        decor.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener() {
+            public void onWindowFocusChanged(boolean has) {
+                if (!has) return;
+                decor.postDelayed(settle, 80);
+                decor.postDelayed(settle, 600);
+            }
+        });
         decor.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
             public void onGlobalLayout() {
                 View c = decor.findViewById(android.R.id.content);
@@ -108,6 +128,8 @@ public class Life {
                 last.set(r);
                 decor.postDelayed(draw, 30);
                 decor.postDelayed(draw, 200);
+                decor.removeCallbacks(settle);
+                decor.postDelayed(settle, 400);
             }
         });
     }

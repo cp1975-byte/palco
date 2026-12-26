@@ -214,6 +214,8 @@ pub struct PalcoApp {
     /// Metronome sound (opened the first time the metronome starts).
     sound: Option<crate::audio::MetronomeOut>,
     sound_failed: bool,
+    /// when the tone generator was last sounding
+    tone_last: f64,
     sound_on: bool,
     metro_gain: f32,
     metro_pan: f32,
@@ -354,6 +356,9 @@ struct SongLayout {
     /// where every blank line (a break between stanzas) starts
     breaks: Vec<f32>,
 }
+
+/// How long (s) a silent audio output stays open after its last sound.
+pub(crate) const SOUND_TAIL: f64 = 3.0;
 
 pub(crate) const CHORD_COLORS: [(&str, Color32); 6] = [
     ("Padrão", Color32::from_rgb(0x00, 0x8C, 0x7F)),
@@ -535,6 +540,7 @@ impl PalcoApp {
             shot_requested: false,
             sound: None,
             sound_failed: false,
+            tone_last: 0.0,
             sound_on: true,
             metro_gain: 1.0,
             metro_pan: 0.0,
@@ -733,6 +739,11 @@ impl PalcoApp {
             // made by the engine ("studiodump:<folder>|<recording>")
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             Some("studio") => app.open_studio(None),
+            // the band link from the start: leading, or following the leader at an address
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            Some("lead") => app.band_lead(0.0),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            Some(o) if o.starts_with("follow:") => app.band_follow(o["follow:".len()..].to_string()),
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             Some(o) if o.starts_with("studiodump:") => {
                 let rest = &o["studiodump:".len()..];
@@ -4061,8 +4072,16 @@ impl eframe::App for PalcoApp {
             crate::ime::restart();
         }
         self.sync_sound();
+        // a stopped metronome gives the audio device back (after its last click)
+        if !self.metro.running && self.sound.is_some() {
+            if now - self.metro.start > SOUND_TAIL {
+                self.sound = None;
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(SOUND_TAIL));
+            }
+        }
         self.tuner_tick(ctx, now);
-        self.tone_tick();
+        self.tone_tick(ctx, now);
         self.web_tick(ctx, now);
         if self.metro.running {
             // SongbookPro "Metronome timeout"

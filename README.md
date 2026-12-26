@@ -23,6 +23,15 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.7.1
+
+- **Files from the computer on the tablet**: sheet music, PDFs and audio attached on a Windows computer now open on the tablet after syncing, restoring a backup or using the cloud. If they were missing, sync once more.
+- **Sheet music appears by itself** once its file arrives, without restarting; when the file is not on the device, the page says so.
+- **Devices found on the WiFi**: a Windows computer with several network cards is now found by itself, and the list drops the devices that have gone.
+- **Sync over the USB cable**: without WiFi, the tablet and the computer now sync through the USB cable. Plug it in, tap «Turn on the USB cable» in Utilities › Computer and tablet, turn on USB tethering and choose the computer marked «USB cable».
+- **Battery**: the metronome and the note generator let go of the sound once stopped, and a page that cannot be shown no longer keeps the screen working.
+- **Restoring on a phone or tablet**: files are chosen with the system's own picker, instead of a folder nobody could reach; backups saved on Android keep the `.palcobackup` name, so the computer finds them too; symbols and arrows that showed as empty squares are fixed.
+
 ### 0.7.0
 
 - **One tap from search to song**: searching online lists the charts found on every site; tapping one on Cifra Club brings it straight into the app, without a browser. On the computer too (Windows), with the site's ads and trackers blocked.

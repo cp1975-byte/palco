@@ -527,7 +527,7 @@ impl PalcoApp {
         if menu_row(ui, tr("Guardar cópia no Google Drive, Dropbox…"), "").clicked() {
             self.save_backup_to(now);
         }
-        ui.label(RichText::new(tr("Uma cópia completa (músicas, alinhamentos, partituras e faixas) num só ficheiro, guardada onde escolher: Google Drive, Dropbox, OneDrive ou outra app instalada. Para a trazer de volta: Restaurar ▸ de um ficheiro.")).size(12.0).color(DARK_LABEL));
+        ui.label(RichText::new(tr("Uma cópia completa (músicas, alinhamentos, partituras e faixas) num só ficheiro, guardada onde escolher: Google Drive, Dropbox, OneDrive ou outra app instalada. Para a trazer de volta: Restaurar › de um ficheiro.")).size(12.0).color(DARK_LABEL));
         if menu_row(ui, tr("Fazer cópia de segurança"), "").clicked() {
             let msg = match &self.export_dir {
                 Some(dir) => {
@@ -667,7 +667,7 @@ impl PalcoApp {
     }
 
     /// The key now (big), − / + a half step, and the twelve keys to pick
-    /// from (the song's own key first); used in Style ▸ Key and when the key
+    /// from (the song's own key first); used in Style › Key and when the key
     /// in the song's header is touched.
     pub(super) fn key_choice(&mut self, ui: &mut Ui) {
         let Some(song) = self.current_song() else { return };

@@ -566,6 +566,16 @@ impl Library {
         g
     }
 
+    /// Attach a copy: the person's own file stays where it is.
+    pub fn attach_copy(&mut self, id: u64, src: &Path, dir: &Path) -> Result<crate::sheet::FileKind, String> {
+        let tmp = std::env::temp_dir().join(format!("palco-in-{}", src.file_name().and_then(|n| n.to_str()).unwrap_or("ficheiro")));
+        std::fs::copy(src, &tmp).map_err(|e| e.to_string())?;
+        let r = self.attach(id, &tmp, dir);
+        // moved already when it went well, or left behind when it had to be copied
+        let _ = std::fs::remove_file(&tmp);
+        r
+    }
+
     /// Copy a file into the app's folder and attach it to a song
     /// (MobileSheets/SongbookPro "Files", "Import backing tracks").
     pub fn attach(&mut self, id: u64, src: &Path, dir: &Path) -> Result<crate::sheet::FileKind, String> {
@@ -1068,6 +1078,23 @@ Ponte:
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_copy_is_attached_and_the_original_stays() {
+        let base = std::env::temp_dir().join(format!("palco-test-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let src = base.join("Banda - A minha musica.wav");
+        std::fs::write(&src, b"som").unwrap();
+        let mut lib = Library::default();
+        let id = lib.add_song("A\n".into());
+        lib.attach_copy(id, &src, &base.join("anexos")).unwrap();
+        assert!(src.exists(), "the person's own file was moved");
+        let f = &lib.songs.iter().find(|s| s.id == id).unwrap().files[0];
+        assert_eq!(f.name, "Banda - A minha musica.wav");
+        assert_eq!(std::fs::read(&f.path).unwrap(), b"som");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn folders_order_and_band_sets() {
         let mut lib = Library::default();

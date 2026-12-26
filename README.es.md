@@ -23,6 +23,15 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.7.1
+
+- **Archivos del ordenador en la tableta**: partituras, PDF y audios adjuntos en un ordenador Windows ya se abren en la tableta tras sincronizar, restaurar una copia o usar la nube. Si faltaban, sincronice una vez más.
+- **Las partituras aparecen solas** cuando llega su archivo, sin reiniciar; si el archivo no está en el dispositivo, la página lo dice.
+- **Dispositivos encontrados en la WiFi**: un ordenador Windows con varias tarjetas de red ya se encuentra solo, y la lista retira los dispositivos que ya se fueron.
+- **Sincronizar por el cable USB**: sin WiFi, la tableta y el ordenador ya se sincronizan por el cable USB. Conéctelo, toque «Activar el cable USB» en Utilidades › Ordenador y tableta, active compartir por USB y elija el ordenador marcado «cable USB».
+- **Batería**: el metrónomo y el generador de notas sueltan el sonido al pararse, y una página que no se puede mostrar ya no mantiene la pantalla trabajando.
+- **Restaurar en el móvil o la tableta**: los archivos se eligen con el selector del sistema, en vez de una carpeta a la que nadie llegaba; las copias guardadas en Android conservan el nombre `.palcobackup`, y así el ordenador también las encuentra; los símbolos y flechas que salían como cuadrados vacíos están corregidos.
+
 ### 0.7.0
 
 - **Un toque de la búsqueda a la canción**: buscar en línea muestra la lista de cifrados encontrados en todos los sitios; tocar uno de Cifra Club lo trae directamente a la app, sin navegador. También en el ordenador (Windows), con los anuncios y rastreadores del sitio bloqueados.

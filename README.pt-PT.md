@@ -23,6 +23,15 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.7.1
+
+- **Ficheiros do computador no tablet**: partituras, PDF e áudios anexados num computador Windows já abrem no tablet depois de sincronizar, restaurar uma cópia ou usar a nuvem. Se faltavam, sincronize mais uma vez.
+- **As partituras aparecem sozinhas** quando o ficheiro chega, sem reiniciar; se o ficheiro não está no aparelho, a página diz isso.
+- **Aparelhos encontrados no WiFi**: um computador Windows com várias placas de rede já é encontrado sozinho, e a lista retira os aparelhos que já saíram.
+- **Sincronizar pelo cabo USB**: sem WiFi, o tablet e o computador já sincronizam pelo cabo USB. Ligue-o, toque em «Ligar o cabo USB» em Utilitários › Computador e tablet, active a ligação USB e escolha o computador marcado «cabo USB».
+- **Bateria**: o metrónomo e o gerador de notas largam o som depois de parados, e uma página que não se consegue mostrar já não mantém o ecrã a trabalhar.
+- **Restaurar no telemóvel ou tablet**: os ficheiros escolhem-se no seletor do sistema, em vez de uma pasta a que ninguém chegava; as cópias guardadas no Android mantêm o nome `.palcobackup`, e assim o computador também as encontra; os símbolos e setas que apareciam como quadrados vazios estão corrigidos.
+
 ### 0.7.0
 
 - **Um toque da pesquisa à música**: pesquisar online mostra a lista das cifras encontradas em todos os sites; tocar numa do Cifra Club traz a cifra logo para a app, sem navegador. Também no computador (Windows), com os anúncios e rastreadores do site bloqueados.

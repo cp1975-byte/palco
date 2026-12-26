@@ -87,11 +87,11 @@ static INTER: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 /// classic faces stay behind Inter for any letter it lacks (♯ ♭, symbols).
 pub fn set_fonts(ctx: &egui::Context, classic: bool) {
     let mut f = egui::FontDefinitions::default();
-    if !classic {
-        f.font_data.insert("inter".into(), std::sync::Arc::new(egui::FontData::from_static(INTER)));
-        if let Some(list) = f.families.get_mut(&egui::FontFamily::Proportional) {
-            list.insert(0, "inter".into());
-        }
+    f.font_data.insert("inter".into(), std::sync::Arc::new(egui::FontData::from_static(INTER)));
+    if let Some(list) = f.families.get_mut(&egui::FontFamily::Proportional) {
+        // with the classic faces Inter comes last: it has the arrows they lack
+        let at = if classic { list.len() } else { 0 };
+        list.insert(at, "inter".into());
     }
     ctx.set_fonts(f);
 }

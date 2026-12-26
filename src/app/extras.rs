@@ -209,7 +209,7 @@ impl PalcoApp {
     }
 
     /// Keep the tone generator in step with its panel.
-    pub(super) fn tone_tick(&mut self) {
+    pub(super) fn tone_tick(&mut self, ctx: &egui::Context, now: f64) {
         let open = self.panel == Some(Panel::Tones);
         if !open {
             self.tone_on = false;
@@ -222,6 +222,16 @@ impl PalcoApp {
         }
         if let Some(t) = &self.tone {
             t.set(self.tone_on, crate::audio::note_hz(self.tone_midi, self.lib.settings.reference_hz), self.tone_gain);
+        }
+        // silent: give the audio device back once the note has faded
+        if self.tone_on {
+            self.tone_last = now;
+        } else if self.tone.is_some() {
+            if now - self.tone_last > super::SOUND_TAIL {
+                self.tone = None;
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_secs_f64(super::SOUND_TAIL));
+            }
         }
     }
 
@@ -534,7 +544,8 @@ impl PalcoApp {
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             {
                 let start = self.export_dir.clone().unwrap_or_default();
-                if let Some(p) = rfd::FileDialog::new().set_directory(start).add_filter("Palco", &[super::backup::BACKUP_EXT]).pick_file() {
+                // "zip": older versions on Android saved the backup as ".palcobackup.zip"
+                if let Some(p) = rfd::FileDialog::new().set_directory(start).add_filter("Palco", &[super::backup::BACKUP_EXT, "zip"]).pick_file() {
                     if !self.offer_restore(&p) {
                         self.toast(tr("Não foi possível ler a cópia"), now);
                     }
@@ -551,6 +562,7 @@ impl PalcoApp {
         match &backup {
             None => {
                 ui.label(RichText::new(tr("Ainda não há nenhuma cópia de segurança.")).color(EMPTY_TEXT));
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 ui.label(RichText::new(crate::tf!("Procurei em {}", path.display())).size(12.0).color(DARK_LABEL));
             }
             Some(b) => {
@@ -587,6 +599,18 @@ impl PalcoApp {
             }
         }
         group_label(ui, tr("Importar ficheiros"));
+        // on a phone or tablet nobody can put files in the app's own folder: open the picker
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if menu_row(ui, tr("Importar ficheiros (PDF, SongbookPro, ChordPro, OpenSong, OnSong)"), "›").clicked() {
+            self.start_pick(super::media::PickFor::NewSongs);
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        self.import_folder(ui, now);
+    }
+
+    /// The computer's import folder: everything in it comes in with one button.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn import_folder(&mut self, ui: &mut Ui, now: f64) {
         let folder = self.export_dir.as_ref().map(|d| d.join("Importar"));
         if let Some(f) = &folder {
             ui.label(

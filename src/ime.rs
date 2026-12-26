@@ -386,6 +386,10 @@ mod imp {
         call_static(|b| &b.files, "openUrl", "(Landroid/app/Activity;Ljava/lang/String;)V", &|env, a| Ok(vec![act(env, a)?, jstr(env, url)?]), &done).is_some()
     }
 
+    pub fn usb_settings() -> bool {
+        call_static(|b| &b.files, "usbSettings", "(Landroid/app/Activity;)V", &|env, a| Ok(vec![act(env, a)?]), &done).is_some()
+    }
+
     pub fn print(path: &str, job: &str) -> bool {
         call_static(|b| &b.files, "print", "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;)V", &|env, a| {
             Ok(vec![act(env, a)?, jstr(env, path)?, jstr(env, job)?])
@@ -508,6 +512,9 @@ mod imp {
     pub fn open_url(_url: &str) -> bool {
         false
     }
+    pub fn usb_settings() -> bool {
+        false
+    }
     pub fn take_file_events() -> Vec<super::FileEvent> {
         Vec::new()
     }
@@ -601,6 +608,11 @@ pub fn open_url(url: &str) -> bool {
     imp::open_url(url)
 }
 
+/// Android: the system screen where the USB cable is turned into a network.
+pub fn usb_settings() -> bool {
+    imp::usb_settings()
+}
+
 /// Print a PDF: the system print screen on Android; on a computer the PDF opens in the
 /// usual PDF program, which prints it. False when that did not work.
 pub fn print(path: &str, job: &str) -> bool {
@@ -627,5 +639,37 @@ pub mod midi {
     }
     pub fn take() -> Vec<Vec<u8>> {
         super::imp::take_midi()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The Java helpers travel compiled (`palco-ime.dex`): a method added to the
+    /// source without compiling it again would only fail on the device.
+    #[test]
+    fn compiled_java_has_every_method() {
+        let dex = include_bytes!("../android/palco-ime.dex");
+        let sources = [
+            include_str!("../android/java/org/palco/app/Files.java"),
+            include_str!("../android/java/org/palco/app/Ime.java"),
+            include_str!("../android/java/org/palco/app/Life.java"),
+            include_str!("../android/java/org/palco/app/Midi.java"),
+            include_str!("../android/java/org/palco/app/Web.java"),
+        ];
+        let mut seen = 0;
+        for line in sources.iter().flat_map(|s| s.lines()) {
+            let Some((head, _)) = line.trim().strip_prefix("public static ").and_then(|l| l.split_once('(')) else { continue };
+            if head.contains('=') {
+                continue;
+            }
+            let name = head.rsplit(' ').next().unwrap_or("");
+            // a name in the dex: its length, the text, a zero
+            let mut want = vec![name.len() as u8];
+            want.extend_from_slice(name.as_bytes());
+            want.push(0);
+            assert!(dex.windows(want.len()).any(|w| w == want), "{name} is not in palco-ime.dex: run android/build-dex.sh");
+            seen += 1;
+        }
+        assert!(seen > 10, "only {seen} methods found");
     }
 }

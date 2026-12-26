@@ -72,6 +72,16 @@ impl Default for SheetState {
     }
 }
 
+impl SheetState {
+    /// The files behind the pages may have changed (sync, restore, cloud):
+    /// read them again.
+    pub fn forget(&mut self) {
+        self.tex.clear();
+        self.errors.clear();
+        self.counts.clear();
+    }
+}
+
 const SHEET_BG: Color32 = Color32::from_rgb(0x4A, 0x4A, 0x4A);
 
 impl PalcoApp {
@@ -110,7 +120,11 @@ impl PalcoApp {
         if let Some(t) = self.sheet.tex.get(key) {
             return Some(t.clone());
         }
-        if !self.sheet.pending.contains(key) && !self.sheet.errors.contains_key(key) {
+        if self.sheet.errors.contains_key(key) {
+            // nothing on the way: do not keep the screen drawing
+            return None;
+        }
+        if !self.sheet.pending.contains(key) {
             self.sheet.pending.insert(key.clone());
             let _ = self.sheet.jobs.send(key.clone());
         }
@@ -220,6 +234,7 @@ impl PalcoApp {
                 }
                 None => {
                     let msg = match self.sheet.errors.get(&key) {
+                        Some(_) if !Path::new(&pages[*pg].0).is_file() => tr("O ficheiro desta partitura não está neste aparelho").to_string(),
                         Some(e) => crate::tf!("Página {} ilegível: {e}", pg + 1),
                         None => tr("A preparar a página…").to_string(),
                     };
@@ -632,6 +647,16 @@ impl PalcoApp {
             return (vec![], 0);
         }
         self.lib.add_imported(imp)
+    }
+
+    /// The file's own name, without what the phone's file picker put before it
+    /// ("1798304788687-concerto.pdf" → "concerto.pdf").
+    pub(super) fn picked_name(name: &str) -> &str {
+        let name = name.strip_prefix("palco-in-").unwrap_or(name);
+        match name.split_once('-') {
+            Some((d, rest)) if d.len() >= 12 && !rest.is_empty() && d.chars().all(|c| c.is_ascii_digit()) => rest,
+            _ => name,
+        }
     }
 
     /// The set name offered for an import: the file's name ("Concerto_de_Natal.pdf" →
@@ -1329,10 +1354,13 @@ impl PalcoApp {
             // name and time, with a bar to jump
             let tx = rect.left() + 88.0;
             let tw = rect.right() - 16.0 - tx;
-            let clip = p.with_clip_rect(Rect::from_min_max(pos2(tx, rect.top()), pos2(rect.right() - 12.0, rect.bottom())));
-            clip.text(pos2(tx, rect.top() + 6.0), Align2::LEFT_TOP, &name, FontId::proportional(12.5), Color32::WHITE);
             let t = format!("{} / {}", song::format_duration(pos as u32), if total > 0.0 { song::format_duration(total as u32) } else { "–".into() });
-            clip.text(pos2(rect.right() - 16.0, rect.top() + 6.0), Align2::RIGHT_TOP, t, FontId::proportional(12.0), Color32::from_gray(190));
+            let time = p.text(pos2(rect.right() - 16.0, rect.top() + 6.0), Align2::RIGHT_TOP, t, FontId::proportional(12.0), Color32::from_gray(190));
+            // a long name ends in "…" before the time instead of running over it
+            let mut job = egui::text::LayoutJob::simple_singleline(name.clone(), FontId::proportional(12.5), Color32::WHITE);
+            job.wrap = egui::text::TextWrapping::truncate_at_width((time.left() - 10.0 - tx).max(0.0));
+            let line = p.layout_job(job);
+            p.galley(pos2(tx, rect.top() + 6.0), line, Color32::WHITE);
             let bar = Rect::from_min_size(pos2(tx, rect.bottom() - 13.0), vec2(tw, 4.0));
             p.rect_filled(bar, CornerRadius::same(2), Color32::from_gray(80));
             if total > 0.0 {
