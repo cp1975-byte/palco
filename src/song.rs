@@ -316,7 +316,7 @@ fn capitalize(s: &str) -> String {
     }
 }
 
-fn meta_line(line: &str) -> Option<(String, String)> {
+pub(crate) fn meta_line(line: &str) -> Option<(String, String)> {
     let (k, v) = line.split_once(':')?;
     let kl = k.trim().to_lowercase();
     if META_KEYS.contains(&kl.as_str()) && !line.contains('[') {
@@ -426,7 +426,8 @@ pub fn parse(text: &str) -> Parsed {
         }
 
         if trimmed.is_empty() {
-            if header_lines > 0 {
+            // after {title: …} too: the first lines are not the artist
+            if header_lines > 0 || !meta.title.is_empty() {
                 in_header = false;
             }
             if !matches!(blocks.last(), Some(Block::Blank) | None) {

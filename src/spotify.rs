@@ -139,7 +139,16 @@ fn get(url: &str, token: Option<&str>) -> Result<String, String> {
     if let Some(t) = token {
         req = req.set("Authorization", &format!("Bearer {t}"));
     }
-    let resp = req.call().map_err(|e| match e {
+    // a server that stumbles (502, 503, 504) usually answers a moment later
+    let mut answer = req.clone().call();
+    for wait in [500, 1500] {
+        if !matches!(answer, Err(ureq::Error::Status(502..=504, _))) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(wait));
+        answer = req.clone().call();
+    }
+    let resp = answer.map_err(|e| match e {
         ureq::Error::Status(429, _) => tr("o Spotify pediu para esperar; tente daqui a pouco").to_string(),
         ureq::Error::Status(c, _) => crate::tf!("o site respondeu com o erro {c}"),
         ureq::Error::Transport(t) => crate::tf!("sem ligação ({})", t.kind()),

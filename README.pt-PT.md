@@ -2,8 +2,8 @@
 
 [English](README.md) · **Português (Portugal)** · [Español](README.es.md)
 
-Livro de cifras de código aberto para músicos, para Android, computador (Linux, Windows, macOS) e — com um Mac
-para o compilar — iPhone. Cifras (ChordPro e outros textos com acordes por cima da letra), alinhamentos, transposição, capo,
+Livro de cifras de código aberto para músicos, para Android e computador (Linux, Windows).
+Cifras (ChordPro e outros textos com acordes por cima da letra), alinhamentos, transposição, capo,
 instrumentos transpositores, estilos de acordes, metrónomo (luz intermitente + som), afinador cromático
 (microfone), gerador de notas, diagramas de acordes (guitarra/ukulele/piano), desenho à mão,
 ordem das secções (Flow), reciclagem, histórico de atuações, restauro de cópias, importação da internet, rolagem automática, notas autocolantes,
@@ -22,6 +22,14 @@ vez, com o projetor a acompanhar), procurar e substituir, relatório de utiliza�
 Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubuntu, Debian, Mint, Pop!_OS), o `.rpm` (Fedora, openSUSE), a `.AppImage` (qualquer distribuição: torne-a executável e abra-a), o pacote Arch ou o `.tar.gz` (descompacte e execute `./install.sh`) — distribuições de 2024 em diante; para Windows, o instalador `-setup.exe`.
 
 ## Novidades
+
+### 0.7.3
+
+- **Músicas só com letra**: ao adicionar músicas, no computador e no tablet, já pode adicionar só a letra, sem acordes.
+- **Estúdio IA, letra da internet**: quando o vídeo do YouTube ou a faixa do Spotify não traz letra, a app procura-a online, em muitas fontes ao mesmo tempo, e pode conferi-la antes de a usar.
+- **Estúdio IA, adicionar e remover acordes**: onde arrasta os acordes para a sílaba certa, já pode também adicionar um acorde, trocá-lo ou removê-lo antes de criar a música.
+- **Acabaram as páginas só com o título**: o nome e o autor ficam junto do início da cifra.
+- **Pesquisa no Spotify**: quando o site falha por um momento, a app volta a tentar sozinha.
 
 ### 0.7.2
 
@@ -257,12 +265,6 @@ com o Inno Setup (`packaging/windows/palco.iss`); também executa os testes a ca
 
 A versão para computador precisa do pacote de desenvolvimento do ALSA para compilar (`sudo apt install libasound2-dev pkg-config`
 em Debian/Ubuntu).
-
-## iPhone
-
-O egui funciona em iOS através do winit, mas criar uma app para iPhone exige um Mac com Xcode
-(`rustup target add aarch64-apple-ios`, e depois uma ferramenta como o `xbuild` ou um projeto Xcode à volta).
-Não é compilada aqui (não há um Mac disponível). O som usa o CoreAudio em iOS, com o mesmo código de som.
 
 Verificação real da importação da internet (precisa de rede): `cargo test --lib live_ -- --ignored --nocapture`.
 

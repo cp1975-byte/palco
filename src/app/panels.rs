@@ -71,6 +71,7 @@ impl PalcoApp {
             Panel::Profiles => tr("Perfis"),
             Panel::PdfSet => tr("Criar alinhamento"),
             Panel::ImportSets => tr("Alinhamentos do ficheiro"),
+            Panel::LyricsOnly => tr("Só a letra"),
         };
         let done = modal_frame(ctx, title, |ui| match panel {
             Panel::Share => self.share_panel(ui, now),
@@ -93,6 +94,7 @@ impl PalcoApp {
             Panel::Messages => self.messages_panel(ui, now),
             Panel::Editor => self.editor_panel(ui, now),
             Panel::Import => self.import_panel(ui, now),
+            Panel::LyricsOnly => self.lyrics_only_panel(ui, now),
             Panel::PdfSet => self.pdf_set_panel(ui, now),
             Panel::ImportSets => self.import_sets_panel(ui, now),
             Panel::ConfirmDelete(id) => self.confirm_delete(ui, id, now),
@@ -419,6 +421,9 @@ impl PalcoApp {
         group_label(ui, tr("Música"));
         if menu_row(ui, tr("Nova música"), "›").clicked() {
             self.begin_edit(None);
+        }
+        if menu_row(ui, tr("Nova música só com a letra (sem acordes)"), "›").clicked() {
+            self.panel = Some(Panel::LyricsOnly);
         }
         if menu_row(ui, tr("Editar música atual"), "›").clicked() && self.current.is_some() {
             self.begin_edit(self.current);
@@ -1153,6 +1158,10 @@ impl PalcoApp {
     fn import_panel(&mut self, ui: &mut Ui, now: f64) {
         if menu_row(ui, tr("Nova música em branco"), "›").clicked() {
             self.begin_edit(None);
+            return;
+        }
+        if menu_row(ui, tr("Só a letra (sem acordes)"), "›").clicked() {
+            self.panel = Some(Panel::LyricsOnly);
             return;
         }
         if menu_row(ui, tr("Importar da internet"), "›").clicked() {

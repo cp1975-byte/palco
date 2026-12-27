@@ -888,7 +888,7 @@ A descarregar o Deno (o YouTube precisa dele)…	Downloading Deno (YouTube needs
 Letra (opcional)	Lyrics (optional)	Paroles (facultatif)	Letra (opcional)
 Se tiver a letra certa, cole-a aqui: uma linha por verso e uma linha em branco entre as partes. A app encaixa-a na gravação e põe os acordes por cima.	If you have the right lyrics, paste them here: one line per sung line and a blank line between parts. The app fits them to the recording and puts the chords above.	Si vous avez les bonnes paroles, collez-les ici : une ligne par vers et une ligne vide entre les parties. L'app les cale sur l'enregistrement et place les accords au-dessus.	Si tiene la letra correcta, péguela aquí: una línea por verso y una línea en blanco entre las partes. La app la ajusta a la grabación y pone los acordes encima.
 Letra (a sua)	Lyrics (yours)	Paroles (les vôtres)	Letra (la suya)
-Tem a letra certa? Cole-a aqui	Have the right lyrics? Paste them here	Vous avez les bonnes paroles ? Collez-les ici	¿Tiene la letra correcta? Péguela aquí
+Tem a letra certa? Cole-a aqui ou procure-a online	Have the right lyrics? Paste them here or search online	Vous avez les bonnes paroles ? Collez-les ici ou cherchez-les en ligne	¿Tiene la letra correcta? Péguela aquí o búsquela en línea
 Uma linha por verso e uma linha em branco entre as partes (pode escrever o nome da parte por cima, ex.: «Refrão:»). Cada palavra é encaixada no sítio onde foi cantada.	One line per sung line and a blank line between parts (you can write the part's name above it, e.g. "Chorus:"). Each word is placed where it was sung.	Une ligne par vers et une ligne vide entre les parties (vous pouvez écrire le nom de la partie au-dessus, ex. « Refrain : »). Chaque mot est placé là où il a été chanté.	Una línea por verso y una línea en blanco entre las partes (puede escribir el nombre de la parte encima, p. ej. «Estribillo:»). Cada palabra se coloca donde se cantó.
 Usar esta letra	Use these lyrics	Utiliser ces paroles	Usar esta letra
 Voltar à letra que ouvi	Back to the lyrics I heard	Revenir aux paroles entendues	Volver a la letra que oí
@@ -912,11 +912,12 @@ Uma cópia completa (músicas, alinhamentos, partituras e faixas) num só fichei
 Restaurar de um ficheiro (Google Drive, Dropbox…)	Restore from a file (Google Drive, Dropbox…)	Restaurer depuis un fichier (Google Drive, Dropbox…)	Restaurar desde un archivo (Google Drive, Dropbox…)
 Guardar cópia de segurança	Save backup	Enregistrer la sauvegarde	Guardar copia de seguridad
 Não foi possível ler a cópia	The backup could not be read	La sauvegarde n'a pas pu être lue	No se pudo leer la copia
-Confira onde ficou cada acorde: arraste-o com o rato para a sílaba onde muda. Pode ouvir a gravação enquanto acerta.	Check where each chord landed: drag it with the mouse to the syllable where it changes. You can listen to the recording while you fix them.	Vérifiez où chaque accord est tombé : faites-le glisser à la souris sur la syllabe où il change. Vous pouvez écouter l'enregistrement pendant ce temps.	Compruebe dónde quedó cada acorde: arrástrelo con el ratón a la sílaba donde cambia. Puede escuchar la grabación mientras lo corrige.
+Confira os acordes: arraste-os para a sílaba onde mudam, clique por cima de uma sílaba para adicionar um e no × para remover. Pode ouvir a gravação enquanto acerta.	Check the chords: drag them to the syllable where they change, click above a syllable to add one and on the × to remove one. You can listen to the recording while you fix them.	Vérifiez les accords : faites-les glisser sur la syllabe où ils changent, cliquez au-dessus d'une syllabe pour en ajouter un et sur le × pour en supprimer un. Vous pouvez écouter l'enregistrement pendant ce temps.	Compruebe los acordes: arrástrelos a la sílaba donde cambian, haga clic encima de una sílaba para añadir uno y en la × para quitarlo. Puede escuchar la grabación mientras los corrige.
 Está certo, criar a música	It's right, create the song	C'est bon, créer la chanson	Está bien, crear la canción
 Voltar	Back	Retour	Volver
 Parar	Stop	Arrêter	Parar
-Arraste um acorde para o mudar de sítio. Toque numa letra para pôr um acorde, ou num acorde para o apagar ou trocar.	Drag a chord to move it. Touch a letter to put a chord there, or a chord to delete or change it.	Faites glisser un accord pour le déplacer. Touchez une lettre pour y mettre un accord, ou un accord pour le supprimer ou le changer.	Arrastre un acorde para moverlo. Toque una letra para poner un acorde, o un acorde para borrarlo o cambiarlo.
+Adicionar: toque por cima da sílaba onde quer o acorde.	Add: tap above the syllable where you want the chord.	Ajouter : touchez au-dessus de la syllabe où vous voulez l'accord.	Añadir: toque encima de la sílaba donde quiere el acorde.
+Remover: toque no acorde e depois no ×.	Remove: tap the chord, then the ×.	Supprimer : touchez l'accord, puis le ×.	Quitar: toque el acorde y luego la ×.
 Acorde {c}:	Chord {c}:	Accord {c} :	Acorde {c}:
 ou trocar por:	or change to:	ou changer pour :	o cambiar por:
 Pôr um acorde aqui:	Put a chord here:	Mettre un accord ici :	Poner un acorde aquí:
@@ -924,7 +925,9 @@ outro, ex.: Bm7	another, e.g. Bm7	autre, ex. : Bm7	otro, ej.: Bm7
 Escrever o texto	Edit the text	Modifier le texte	Editar el texto
 Mover acordes com o dedo	Move chords with your finger	Déplacer les accords du doigt	Mover acordes con el dedo
 Arraste cada acorde para a sílaba certa	Drag each chord to the right syllable	Faites glisser chaque accord sur la bonne syllabe	Arrastre cada acorde a la sílaba correcta
-Arraste um acorde com o rato para o mudar de sítio. Clique numa letra para pôr um acorde, ou num acorde para o apagar ou trocar.	Drag a chord with the mouse to move it. Click a letter to put a chord there, or a chord to delete or change it.	Faites glisser un accord à la souris pour le déplacer. Cliquez sur une lettre pour y mettre un accord, ou sur un accord pour le supprimer ou le changer.	Arrastre un acorde con el ratón para moverlo. Haga clic en una letra para poner un acorde, o en un acorde para borrarlo o cambiarlo.
+Adicionar: clique por cima da sílaba onde quer o acorde.	Add: click above the syllable where you want the chord.	Ajouter : cliquez au-dessus de la syllabe où vous voulez l'accord.	Añadir: haga clic encima de la sílaba donde quiere el acorde.
+Remover: passe o rato no acorde e clique no ×.	Remove: point at the chord and click the ×.	Supprimer : passez la souris sur l'accord et cliquez sur le ×.	Quitar: pase el ratón por el acorde y haga clic en la ×.
+Mudar de sítio: arraste o acorde.	Move: drag the chord.	Déplacer : faites glisser l'accord.	Mover: arrastre el acorde.
 Mover acordes com o rato	Move chords with the mouse	Déplacer les accords à la souris	Mover acordes con el ratón
 Pasta:	Folder:	Dossier :	Carpeta:
 Já está em "{name}"	Already in "{name}"	Déjà dans « {name} »	Ya está en "{name}"
@@ -997,3 +1000,18 @@ Cabo USB ligado: escolha o computador marcado «cabo USB».	USB cable on: choose
 Sem WiFi? Ligue o cabo USB ao computador, toque no botão e active «Ligação USB» (ou «Tethering USB»). Depois volte aqui.	No WiFi? Plug the USB cable into the computer, tap the button and turn on «USB tethering». Then come back here.	Pas de WiFi ? Branchez le câble USB à l'ordinateur, touchez le bouton et activez «Partage de connexion USB». Puis revenez ici.	¿Sin WiFi? Conecte el cable USB al ordenador, toque el botón y active «Compartir por USB». Después vuelva aquí.
 Ligar o cabo USB	Turn on the USB cable	Activer le câble USB	Activar el cable USB
 cabo USB	USB cable	câble USB	cable USB
+Só a letra (sem acordes)	Lyrics only (no chords)	Paroles seules (sans accords)	Solo la letra (sin acordes)
+Nova música só com a letra (sem acordes)	New song with lyrics only (no chords)	Nouvelle chanson avec les paroles seules (sans accords)	Nueva canción solo con la letra (sin acordes)
+Artista (opcional)	Artist (optional)	Artiste (facultatif)	Artista (opcional)
+Procurar letra online	Search lyrics online	Chercher les paroles en ligne	Buscar la letra en línea
+A procurar a letra na internet…	Searching for the lyrics online…	Recherche des paroles sur Internet…	Buscando la letra en internet…
+Não encontrei a letra desta música na internet. Corrija o título e o artista e procure outra vez, ou cole a letra.	I couldn't find this song's lyrics online. Correct the title and artist and search again, or paste the lyrics.	Je n'ai pas trouvé les paroles de cette chanson sur Internet. Corrigez le titre et l'artiste et cherchez à nouveau, ou collez les paroles.	No encontré la letra de esta canción en internet. Corrija el título y el artista y busque otra vez, o pegue la letra.
+Escolha a música certa para usar a letra dela:	Choose the right song to use its lyrics:	Choisissez la bonne chanson pour utiliser ses paroles :	Elija la canción correcta para usar su letra:
+Outras letras encontradas:	Other lyrics found:	Autres paroles trouvées :	Otras letras encontradas:
+Não foi possível procurar a letra: {e}	Could not search for the lyrics: {e}	Impossible de chercher les paroles : {e}	No se pudo buscar la letra: {e}
+escreva primeiro o título da música	write the song title first	écrivez d'abord le titre de la chanson	escriba primero el título de la canción
+Escreva ou cole só as palavras, sem acordes: uma linha por verso e uma linha em branco entre as partes. Pode pôr o nome da parte por cima, ex.: «Refrão:».	Write or paste just the words, without chords: one line per verse line and a blank line between parts. You can put the part's name above it, e.g. "Chorus:".	Écrivez ou collez seulement les paroles, sans accords : une ligne par vers et une ligne vide entre les parties. Vous pouvez mettre le nom de la partie au-dessus, ex. : « Refrain : ».	Escriba o pegue solo las palabras, sin acordes: una línea por verso y una línea en blanco entre las partes. Puede poner el nombre de la parte encima, ej.: «Estribillo:».
+Escreva o título da música	Write the song title	Écrivez le titre de la chanson	Escriba el título de la canción
+Escreva ou cole a letra	Write or paste the lyrics	Écrivez ou collez les paroles	Escriba o pegue la letra
+Encontrei a letra na internet. Confira-a; se não estiver certa, apague-a e a app escreve a letra de ouvido.	I found the lyrics online. Check them; if they're wrong, delete them and the app writes the lyrics by ear.	J'ai trouvé les paroles sur Internet. Vérifiez-les ; si elles sont fausses, effacez-les et l'app écrira les paroles à l'oreille.	Encontré la letra en internet. Revísela; si no es correcta, bórrela y la app escribe la letra de oído.
+Letra (encontrada na internet)	Lyrics (found online)	Paroles (trouvées sur Internet)	Letra (encontrada en internet)

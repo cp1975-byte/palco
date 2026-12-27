@@ -72,16 +72,22 @@ pub fn fetch(url: &str) -> Result<String, String> {
     let url = if url.starts_with("http://") || url.starts_with("https://") { url.to_string() } else { format!("https://{url}") };
     // (decided by the answer itself, not by the wording of the message, which is
     // translated into the app's language)
-    match fetch_direct(&url) {
+    match fetch_direct(&url, 25) {
         Err((true, e)) => fetch_like_browser(&url).ok_or(e),
         Err((false, e)) => Err(e),
         Ok(b) => Ok(b),
     }
 }
 
+/// The page, when the site answers soon and to an app: one of many asked at
+/// the same time, so nothing else is tried (no browser window).
+pub fn fetch_quick(url: &str) -> Result<String, String> {
+    fetch_direct(url, 9).map_err(|(_, e)| e)
+}
+
 /// The page, or (the site blocks apps, the message).
-fn fetch_direct(url: &str) -> Result<String, (bool, String)> {
-    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(25)).user_agent(UA).build();
+fn fetch_direct(url: &str, seconds: u64) -> Result<String, (bool, String)> {
+    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(seconds)).user_agent(UA).build();
     let resp = agent
         .get(url)
         .set("Accept-Language", "pt-PT,pt;q=0.9,en;q=0.8")
@@ -92,10 +98,20 @@ fn fetch_direct(url: &str) -> Result<String, (bool, String)> {
             ureq::Error::Status(c, _) => (false, crate::tf!("o site respondeu com o erro {c}")),
             ureq::Error::Transport(t) => (false, crate::tf!("sem ligação ({})", t.kind())),
         })?;
-    let mut body = String::new();
+    let mut body = Vec::new();
     use std::io::Read;
-    resp.into_reader().take(MAX_BYTES).read_to_string(&mut body).map_err(|e| (false, e.to_string()))?;
-    Ok(body)
+    resp.into_reader().take(MAX_BYTES).read_to_end(&mut body).map_err(|e| (false, e.to_string()))?;
+    Ok(page_text(body))
+}
+
+/// A page as text: UTF-8, or the older Latin-1 some sites still send.
+fn page_text(body: Vec<u8>) -> String {
+    match String::from_utf8(body) {
+        Ok(s) => s,
+        // cut in the middle of the last letter (a page that is too big)
+        Err(e) if e.utf8_error().error_len().is_none() => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+        Err(e) => e.as_bytes().iter().map(|&b| b as char).collect(),
+    }
 }
 
 /// Some sites (Cifra Club) refuse anything that is not a real browser. On
@@ -190,9 +206,14 @@ pub fn search(query: &str) -> Result<Vec<SearchHit>, String> {
     Ok(out)
 }
 
-/// Cifra Club: its public song search (only entries with a chord chart,
-/// ids starting "cm_"; "lm_" are lyrics only).
+/// Cifra Club: its public song search (only entries with a chord chart).
 pub fn search_cifraclub(query: &str) -> Result<Vec<SearchHit>, String> {
+    Ok(songs_listed(query)?.into_iter().filter(|h| !h.url.is_empty()).collect())
+}
+
+/// Every song in Cifra Club's list. Ids starting "cm_" have a chord chart;
+/// "lm_" are only names (the words are elsewhere): those come with no address.
+pub fn songs_listed(query: &str) -> Result<Vec<SearchHit>, String> {
     let q = url_encode(query.trim());
     let body = fetch(&format!("https://solr.sscdn.co/cifraclub-explore/v1/search?q={q}&type=songs"))?;
     let data: serde_json::Value = serde_json::from_str(&body).map_err(|_| tr("resposta inesperada do Cifra Club").to_string())?;
@@ -200,9 +221,10 @@ pub fn search_cifraclub(query: &str) -> Result<Vec<SearchHit>, String> {
     Ok(results
         .iter()
         .filter_map(|r| {
-            if r.get("type")?.as_str()? != "song" || !r.get("id")?.as_str()?.starts_with("cm_") {
+            if r.get("type")?.as_str()? != "song" {
                 return None;
             }
+            let chart = r.get("id")?.as_str()?.starts_with("cm_");
             let artist = r.pointer("/artist/name").and_then(|v| v.as_str()).unwrap_or("");
             let artist_slug = r.pointer("/artist/slug")?.as_str()?;
             let slug = r.get("slug")?.as_str()?;
@@ -212,7 +234,7 @@ pub fn search_cifraclub(query: &str) -> Result<Vec<SearchHit>, String> {
                 kind: "Chords".into(),
                 rating: None,
                 votes: 0,
-                url: format!("https://www.cifraclub.com.br/{artist_slug}/{slug}/"),
+                url: if chart { format!("https://www.cifraclub.com.br/{artist_slug}/{slug}/") } else { String::new() },
             })
         })
         .collect())
@@ -668,6 +690,12 @@ pub fn html_to_text(html: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn pages_in_utf8_and_latin1() {
+        assert_eq!(super::page_text("canção".as_bytes().to_vec()), "canção");
+        assert_eq!(super::page_text(vec![b'c', b'a', b'n', 0xE7, 0xE3, b'o']), "canção");
+    }
+
     #[test]
     fn cifraclub_page() {
         let html = "<html><head><title>Noite De Ver&atilde;o - Banda Exemplo - Cifra Club</title></head><body>\

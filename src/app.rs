@@ -6,6 +6,7 @@ mod chordmove;
 mod connect;
 mod extras;
 mod history;
+mod lyrics_only;
 mod media;
 mod panels;
 mod pcsync;
@@ -42,6 +43,8 @@ pub(crate) enum Panel {
     Messages,
     Editor,
     Import,
+    /// a new song with only its words
+    LyricsOnly,
     ConfirmDelete(u64),
     About,
     Tuner,
@@ -182,6 +185,7 @@ pub struct PalcoApp {
     key_pick: Option<egui::Pos2>,
     editor_song: Option<u64>,
     import_text: String,
+    words_new: lyrics_only::LyricsDraft,
     import_convert: bool,
     message_text: String,
     recent_messages: Vec<String>,
@@ -455,6 +459,7 @@ impl PalcoApp {
             key_pick: None,
             editor_song: None,
             import_text: String::new(),
+            words_new: Default::default(),
             import_convert: true,
             message_text: String::new(),
             recent_messages: Vec::new(),
@@ -781,6 +786,23 @@ impl PalcoApp {
             Some("flow") => app.panel = Some(Panel::Flow),
             Some("restore") => app.panel = Some(Panel::Restore),
             Some("web") => app.panel = Some(Panel::WebImport),
+            Some("import") => app.panel = Some(Panel::Import),
+            // "Só a letra": empty, or with the answer to a search ("lyricsadd:<title>|<artist>")
+            Some("lyricsadd") => app.panel = Some(Panel::LyricsOnly),
+            Some(o) if o.starts_with("lyricsadd:") => {
+                let (t, a) = o["lyricsadd:".len()..].split_once('|').unwrap_or((&o["lyricsadd:".len()..], ""));
+                app.words_new.title = t.into();
+                app.words_new.artist = a.into();
+                app.words_new.search.show(crate::lyrics::search(t, a));
+                app.panel = Some(Panel::LyricsOnly);
+            }
+            // Estúdio IA with a recording chosen and its lyrics looked for ("studiolyrics:<recording>|<title>|<artist>")
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            Some(o) if o.starts_with("studiolyrics:") => {
+                let p: Vec<&str> = o["studiolyrics:".len()..].split('|').collect();
+                app.open_studio(Some(std::path::PathBuf::from(p[0])));
+                app.studio_lyrics_shown(p.get(1).unwrap_or(&""), p.get(2).unwrap_or(&""));
+            }
             // the internet panel after a site refused the page
             Some("webrefused") => {
                 app.panel = Some(Panel::WebImport);

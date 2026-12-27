@@ -207,7 +207,7 @@ fn is_section_marker(w: &str) -> bool {
 }
 
 /// Lower case, accents off, "ª/º" as letters, hyphens and slashes as spaces.
-fn fold(s: &str) -> String {
+pub(crate) fn fold(s: &str) -> String {
     s.chars()
         .flat_map(|c| c.to_lowercase())
         .map(|c| match c {

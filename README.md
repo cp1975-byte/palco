@@ -2,8 +2,8 @@
 
 **English** · [Português (Portugal)](README.pt-PT.md) · [Español](README.es.md)
 
-Open-source songbook for musicians, for Android, desktop (Linux, Windows, macOS) and — with a Mac
-to build it — iPhone. Chord charts (ChordPro and other chord-over-lyrics text), sets, transpose, capo,
+Open-source songbook for musicians, for Android and desktop (Linux, Windows).
+Chord charts (ChordPro and other chord-over-lyrics text), sets, transpose, capo,
 transposing instruments, chord styles, metronome (flashing + click sound), chromatic tuner
 (microphone), tone generator, chord diagrams (guitar/ukulele/piano), freehand drawing,
 section order (Flow), recycle bin, performance history, backup restore, import from the internet, autoscroll, sticky notes,
@@ -22,6 +22,14 @@ time, with the projector following along), find and replace, CCLI usage report a
 Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer.
 
 ## What's new
+
+### 0.7.3
+
+- **Lyrics-only songs**: when adding songs, on the computer and on the tablet, you can now add just the lyrics, without chords.
+- **AI Studio, lyrics from the internet**: when the YouTube video or the Spotify track brings no lyrics, the app searches for them online, in many sources at the same time, and you can check them before using them.
+- **AI Studio, add and remove chords**: where you drag the chords onto the right syllable, you can now also add a chord, change it or remove it before creating the song.
+- **No more pages with only the title**: the name and the author stay together with the start of the chart.
+- **Spotify search**: when the site stumbles, the app tries again by itself.
 
 ### 0.7.2
 
@@ -257,12 +265,6 @@ with Inno Setup (`packaging/windows/palco.iss`); it also runs the tests on every
 
 The desktop build needs the ALSA development package (`sudo apt install libasound2-dev pkg-config`
 on Debian/Ubuntu).
-
-## iPhone
-
-egui runs on iOS through winit, but packaging an iPhone app needs a Mac with Xcode
-(`rustup target add aarch64-apple-ios`, then a tool such as `xbuild` or an Xcode wrapper project).
-Not built here (no Mac available). Audio uses CoreAudio on iOS through the same sound code.
 
 Live check of the internet import (needs network): `cargo test --lib live_ -- --ignored --nocapture`.
 

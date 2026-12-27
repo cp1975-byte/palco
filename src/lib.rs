@@ -8,6 +8,8 @@ pub mod audio;
 pub mod chords;
 pub mod ime;
 pub mod library;
+pub mod lyrics;
+pub mod lyricsites;
 pub mod pages;
 pub mod drums;
 pub mod formats;

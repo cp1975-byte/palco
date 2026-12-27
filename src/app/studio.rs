@@ -79,6 +79,10 @@ pub(crate) struct StudioState {
     lyrics_used: bool,
     /// the lyrics came from the video's description
     lyrics_from_video: bool,
+    /// the lyrics put in from the internet, as they came
+    lyrics_web: Option<String>,
+    /// the online search for the lyrics
+    lyr: super::lyrics_only::LyricSearch,
     /// the chart being checked before it is created: the person drags the
     /// chords onto the right syllables
     placing: Option<String>,
@@ -287,10 +291,57 @@ impl PalcoApp {
         st.selection = None;
         st.chorus_answered = false;
         // lyrics found in an earlier video belong to that video
-        if st.lyrics_from_video {
+        if st.lyrics_from_video || st.lyrics_web.is_some() {
             st.lyrics.clear();
             st.lyrics_from_video = false;
+            st.lyrics_web = None;
         }
+        st.lyr.clear();
+    }
+
+    /// Lyrics from the internet go into the box.
+    fn studio_take_lyrics(&mut self, f: crate::lyrics::Found) {
+        let st = &mut self.studio;
+        // a video whose name held everything: now it is known which is which
+        if st.artist.trim().is_empty() {
+            st.title = f.title;
+            st.artist = f.artist;
+        }
+        st.lyrics = f.text.clone();
+        st.lyrics_web = Some(f.text);
+        st.lyrics_from_video = false;
+    }
+
+    /// The online search has just ended: the right song goes into the box,
+    /// unless there is something there that the person wrote.
+    fn studio_lyrics_found(&mut self) {
+        let st = &self.studio;
+        let free = st.lyrics.trim().is_empty() || st.lyrics_web.as_ref() == Some(&st.lyrics);
+        if let Some(f) = st.lyr.found.first().filter(|f| f.sure && free).cloned() {
+            self.studio_take_lyrics(f);
+        }
+    }
+
+    /// The answer to a lyrics search shown at once (used by checks).
+    pub(super) fn studio_lyrics_shown(&mut self, title: &str, artist: &str) {
+        self.studio.title = title.into();
+        self.studio.artist = artist.into();
+        self.studio.lyr.show(crate::lyrics::search(title, artist));
+        self.studio_lyrics_found();
+    }
+
+    /// The search button and what it found. True = one was chosen from the list.
+    fn studio_lyrics_search(&mut self, ui: &mut Ui) -> bool {
+        let ready = !self.studio.title.trim().is_empty();
+        if self.studio.lyr.bar(ui, ready) {
+            self.studio.lyr.start(&self.studio.title, &self.studio.artist);
+        }
+        let pick = self.studio.lyr.rows(ui, &self.studio.lyrics);
+        let chosen = pick.is_some();
+        if let Some(f) = pick {
+            self.studio_take_lyrics(f);
+        }
+        chosen
     }
 
     fn studio_start(&mut self, now: f64) {
@@ -393,6 +444,9 @@ impl PalcoApp {
                         if let Some(l) = desc.as_deref().and_then(studio::lyrics_from_description) {
                             self.studio.lyrics = l;
                             self.studio.lyrics_from_video = true;
+                        } else {
+                            // it has none: look for them on the internet
+                            self.studio.lyr.start(&self.studio.title, &self.studio.artist);
                         }
                     }
                     Err(e) => self.studio.error = Some(e),
@@ -409,6 +463,9 @@ impl PalcoApp {
                 }
             }
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        if self.studio.lyr.tick(ctx) {
+            self.studio_lyrics_found();
         }
         if let Some(rx) = &self.studio.picker {
             if let Ok(r) = rx.try_recv() {
@@ -587,10 +644,14 @@ impl PalcoApp {
                 ui.add_space(4.0);
                 if self.studio.lyrics_from_video && !self.studio.lyrics.trim().is_empty() {
                     ui.label(RichText::new(tr("Encontrei a letra na descrição do vídeo. Confira-a; se não estiver certa, apague-a e a app escreve a letra de ouvido.")).color(APP_COLOR));
+                } else if self.studio.lyrics_web.is_some() && !self.studio.lyrics.trim().is_empty() {
+                    ui.label(RichText::new(tr("Encontrei a letra na internet. Confira-a; se não estiver certa, apague-a e a app escreve a letra de ouvido.")).color(APP_COLOR));
                 } else {
                     ui.label(tr("Letra (opcional)"));
                 }
                 ui.add(egui::TextEdit::multiline(&mut self.studio.lyrics).hint_text(tr("Se tiver a letra certa, cole-a aqui: uma linha por verso e uma linha em branco entre as partes. A app encaixa-a na gravação e põe os acordes por cima.")).desired_rows(5).desired_width(620.0));
+                ui.add_space(4.0);
+                self.studio_lyrics_search(ui);
                 ui.add_space(8.0);
             }
             if let Some(e) = &self.studio.error {
@@ -858,7 +919,7 @@ impl PalcoApp {
         let Some(mut text) = self.studio.placing.take() else { return };
         Frame::default().fill(Color32::from_rgb(0x2B, 0x26, 0x18)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(tr("Confira onde ficou cada acorde: arraste-o com o rato para a sílaba onde muda. Pode ouvir a gravação enquanto acerta.")).size(15.0).color(Color32::from_rgb(0xFF, 0xE0, 0xA0)));
+            ui.label(RichText::new(tr("Confira os acordes: arraste-os para a sílaba onde mudam, clique por cima de uma sílaba para adicionar um e no × para remover. Pode ouvir a gravação enquanto acerta.")).size(15.0).color(Color32::from_rgb(0xFF, 0xE0, 0xA0)));
         });
         ui.add_space(6.0);
         let mut done = false;
@@ -1181,13 +1242,14 @@ impl PalcoApp {
         }
         ui.add_space(8.0);
         // the right lyrics
-        egui::CollapsingHeader::new(if self.studio.lyrics_used && self.studio.lyrics_from_video { tr("Letra (da descrição do vídeo)") } else if self.studio.lyrics_used { tr("Letra (a sua)") } else { tr("Tem a letra certa? Cole-a aqui") }).id_salt("studio_lyrics").default_open(false).show(ui, |ui| {
+        egui::CollapsingHeader::new(if self.studio.lyrics_used && self.studio.lyrics_from_video { tr("Letra (da descrição do vídeo)") } else if self.studio.lyrics_used && self.studio.lyrics_web.is_some() { tr("Letra (encontrada na internet)") } else if self.studio.lyrics_used { tr("Letra (a sua)") } else { tr("Tem a letra certa? Cole-a aqui ou procure-a online") }).id_salt("studio_lyrics").default_open(false).show(ui, |ui| {
             ui.label(RichText::new(tr("Uma linha por verso e uma linha em branco entre as partes (pode escrever o nome da parte por cima, ex.: «Refrão:»). Cada palavra é encaixada no sítio onde foi cantada.")).size(12.0).color(DARK_LABEL));
             egui::ScrollArea::vertical().id_salt("studio_lyrics_text").max_height(160.0).show(ui, |ui| {
                 ui.add(egui::TextEdit::multiline(&mut self.studio.lyrics).desired_rows(6).desired_width(f32::INFINITY));
             });
+            let chosen = self.studio_lyrics_search(ui);
             ui.horizontal(|ui| {
-                if primary_button(ui, tr("Usar esta letra"), APP_COLOR) && !self.studio.lyrics.trim().is_empty() {
+                if (primary_button(ui, tr("Usar esta letra"), APP_COLOR) || chosen) && !self.studio.lyrics.trim().is_empty() {
                     use_lyrics(&mut a, &self.studio.heard, &self.studio.lyrics);
                     self.studio.lyrics_used = true;
                     self.studio.chorus_answered = !a.chorus_found;
@@ -1209,8 +1271,8 @@ impl PalcoApp {
         let mut keep = true;
         ui.horizontal(|ui| {
             if primary_button(ui, tr("Criar a música"), APP_COLOR) {
-                // with chords: first the check of where they fall
-                if a.chords.is_empty() {
+                // first the check of where the chords fall (or to put them by hand)
+                if a.chords.is_empty() && a.words.is_empty() {
                     self.studio_create(now, text.clone());
                     keep = false;
                 } else {
