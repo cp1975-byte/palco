@@ -23,6 +23,16 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.8.0
+
+- **Un aspecto nuevo**: azul noche y ámbar, con iconos propios de Palco, barra lateral en el ordenador y barra inferior en la tableta. La página guarda el espacio para la canción, y los colores y la barra se pueden cambiar en Estilo.
+- **La canción arriba**: título grande, con el BPM, el compás y el tono siempre a la vista. Toque cualquiera para cambiarlo. Cuando la canción no tiene el tono escrito, la app lo averigua por los acordes.
+- **Canción siguiente, hora y batería**: en un repertorio, la barra de arriba muestra siempre la canción siguiente, o "Fin" en la última, y la barra de iconos muestra la hora y la batería.
+- **Copia de seguridad automática**: elija una carpeta, como Dropbox en el ordenador o Google Drive en la tableta, y Palco guarda allí la copia solo. También puede guardar una cuando quiera y restaurarla desde el mismo sitio.
+- **Pedales para pasar página**: la página muestra un dibujo del modelo de su pedal, y cada pulsador se enciende cuando tiene una acción.
+- **Cifra Club**: buscar e importar cifrados vuelve a funcionar. Si el navegador de la tableta se bloquea, Palco se abre de nuevo solo y termina la importación.
+- **Utilidades por secciones**: esta canción, añadir, herramientas, conexiones, biblioteca y ajustes, cada cosa en su sitio.
+
 ### 0.7.3
 
 - **Canciones solo con letra**: al añadir canciones, en el ordenador y en la tableta, ya puede añadir solo la letra, sin acordes.

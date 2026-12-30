@@ -23,6 +23,16 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.8.0
+
+- **Um visual novo**: azul-noite e âmbar, com ícones próprios do Palco, barra lateral no computador e barra em baixo no tablet. A página guarda o espaço para a música, e as cores e a barra podem mudar-se em Estilo.
+- **A música no topo**: título grande, com o BPM, o compasso e o tom sempre à vista. Toque em qualquer um para o alterar. Quando a música não tem o tom escrito, a app descobre-o pelos acordes.
+- **Música seguinte, horas e bateria**: num alinhamento, a barra de cima mostra sempre a música seguinte, ou "Fim" na última, e a barra dos ícones mostra as horas e a bateria.
+- **Cópia de segurança automática**: escolha uma pasta, como a Dropbox no computador ou o Google Drive no tablet, e o Palco guarda lá a cópia sozinho. Também pode guardar uma quando quiser e restaurá-la do mesmo sítio.
+- **Pedais de virar página**: a página mostra um desenho do modelo do seu pedal, e cada gatilho acende quando tem uma ação.
+- **Cifra Club**: procurar e importar cifras volta a funcionar. Se o navegador do tablet bloquear, o Palco abre-se de novo sozinho e acaba a importação.
+- **Utilitários por secções**: esta música, adicionar, ferramentas, ligações, biblioteca e definições, cada coisa no seu sítio.
+
 ### 0.7.3
 
 - **Músicas só com letra**: ao adicionar músicas, no computador e no tablet, já pode adicionar só a letra, sem acordes.

@@ -23,6 +23,16 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.8.0
+
+- **A new look**: midnight blue and amber, with Palco's own icons, a side bar on the computer and a bottom bar on the tablet. The page keeps the space for the song, and the colours and the bar can be changed in Style.
+- **The song at the top**: a large title, with the BPM, the time signature and the key always in sight. Tap any of them to change it. When a song has no key written, the app works it out from the chords.
+- **Next song, clock and battery**: in a set, the top bar always shows the next song, or "End" on the last one, and the icon bar shows the time and the battery.
+- **Automatic backup**: choose a folder, such as Dropbox on the computer or Google Drive on the tablet, and Palco keeps a backup there by itself. You can also save one whenever you want and restore it from the same place.
+- **Page-turning pedals**: the page shows a drawing of your pedal model, and each trigger lights up once it has an action.
+- **Cifra Club**: finding and importing chord charts works again. If the tablet's own browser gets stuck, Palco opens again by itself and finishes the import.
+- **Utilities in sections**: this song, add, tools, connections, library and settings, each in its own place.
+
 ### 0.7.3
 
 - **Lyrics-only songs**: when adding songs, on the computer and on the tablet, you can now add just the lyrics, without chords.
