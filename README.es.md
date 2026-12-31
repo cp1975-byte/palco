@@ -23,6 +23,12 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.8.1
+
+- **Barra superior más ordenada**: todos los iconos están a la izquierda, y la batería y la hora a la derecha, con los números del mismo tamaño.
+- **Pedales para pasar página**: mantener pulsado el pedal (o una tecla) pasa ahora una sola página o una sola canción. Antes podía saltarse canciones. La ventana del proyector sigue la misma regla.
+- **Nombre del pedal**: la página de los pedales muestra el nombre del pedal conectado sin palabras de más.
+
 ### 0.8.0
 
 - **Un aspecto nuevo**: azul noche y ámbar, con iconos propios de Palco, barra lateral en el ordenador y barra inferior en la tableta. La página guarda el espacio para la canción, y los colores y la barra se pueden cambiar en Estilo.

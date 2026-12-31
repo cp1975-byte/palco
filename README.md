@@ -23,6 +23,12 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.8.1
+
+- **Tidier top bar**: all the icons are on the left, and the battery and the time are on the right, with their numbers the same size.
+- **Page-turning pedals**: keeping the pedal (or a key) pressed now moves only one page or one song. Before, it could skip songs. The projector window follows the same rule.
+- **Pedal name**: the pedal page shows the name of the connected pedal without extra words.
+
 ### 0.8.0
 
 - **A new look**: midnight blue and amber, with Palco's own icons, a side bar on the computer and a bottom bar on the tablet. The page keeps the space for the song, and the colours and the bar can be changed in Style.

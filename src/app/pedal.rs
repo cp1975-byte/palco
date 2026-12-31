@@ -141,7 +141,9 @@ fn detect(names: &[String]) -> Option<(&'static Model, String)> {
             let low = n.to_lowercase();
             m.words.iter().any(|w| low.contains(w))
         })?;
-        Some((m, hit.split_once(": ").map_or(hit.as_str(), |x| x.1).trim().to_string()))
+        let name = hit.split_once(": ").map_or(hit.as_str(), |x| x.1).trim();
+        // a tablet lists the pedal as the keyboard it passes for
+        Some((m, name.strip_suffix(" Keyboard").unwrap_or(name).to_string()))
     })
 }
 
@@ -429,7 +431,8 @@ impl PalcoApp {
     }
 }
 
-fn pressed(ctx: &egui::Context) -> Vec<Key> {
+/// The keys pressed just now; one that stays down counts only once.
+pub(super) fn pressed(ctx: &egui::Context) -> Vec<Key> {
     ctx.input(|i| {
         i.events
             .iter()
@@ -588,6 +591,7 @@ mod tests {
         assert_eq!(get("AIRTURN BT500S-6 v1").unwrap().1, 6);
         assert_eq!(get("PageFlip Dragonfly").unwrap().1, 4);
         assert_eq!(get("Bluetooth Page Turner").unwrap().0, "g2");
+        assert_eq!(get("CubeTurner Keyboard"), Some(("mvave", 2, "CubeTurner".into())));
         assert_eq!(get("Logitech K380"), None);
         // every model can be drawn: its rows hold all its switches
         for m in &MODELS {
@@ -595,6 +599,22 @@ mod tests {
                 assert_eq!(rows(m.n, w).iter().sum::<usize>(), m.n);
             }
         }
+    }
+
+    #[test]
+    fn a_foot_left_on_the_pedal_counts_once() {
+        let ctx = egui::Context::default();
+        let mut frame = |downs: &[bool]| {
+            let key = |&d: &bool| egui::Event::Key { key: Key::PageDown, physical_key: None, pressed: d, repeat: false, modifiers: Default::default() };
+            let input = egui::RawInput { events: downs.iter().map(key).collect(), ..Default::default() };
+            let mut got = 0;
+            let _ = ctx.run(input, |ctx| got = pressed(ctx).len());
+            got
+        };
+        // Android says "down" again and again while the switch is held
+        assert_eq!([frame(&[true]), frame(&[true, true]), frame(&[true]), frame(&[false])], [1, 0, 0, 0]);
+        // two quick taps are two pages, even in the same frame
+        assert_eq!(frame(&[true, false, true, false]), 2);
     }
 
     #[test]

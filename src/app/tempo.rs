@@ -141,19 +141,21 @@ impl PalcoApp {
         }
     }
 
-    /// The time and the battery, in the middle of the top bar: side by side,
-    /// or one over the other where there is little room.
+    /// The battery and the time, in the right corner of the top bar: side by
+    /// side, or one over the other where there is little room.
     pub(super) fn clock(&mut self, ui: &mut Ui, room: Rect) {
         if self.battery_at.is_none_or(|t| t.elapsed().as_secs() > 60) {
             self.battery = crate::ime::battery();
             self.battery_at = Some(std::time::Instant::now());
         }
+        // the minutes go on with nobody touching the screen
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(20));
         // the pictures taken to show the program always carry the same
         let (time, level) = if self.shot_mode { ("21:30".to_string(), Some(80)) } else { (chrono::Local::now().format("%H:%M").to_string(), self.battery) };
         let p = ui.painter().clone();
         let side = room.width() >= CLOCK_WIDE;
         let c = room.center();
-        let col = if level.is_some_and(|b| b <= 15) { DANGER } else { SEARCH_FG };
+        let col = if level.is_some_and(|b| b <= 15) { DANGER } else { MENUBAR_FG };
         // the drawn battery: a box filled as much as the battery is
         let cell = |at: egui::Pos2, b: u8, w: f32, h: f32| {
             let r = Rect::from_min_size(at, vec2(w, h));
@@ -162,29 +164,30 @@ impl PalcoApp {
             let inner = r.shrink(2.4);
             p.rect_filled(Rect::from_min_size(inner.min, vec2((inner.width() * b as f32 / 100.0).max(1.0), inner.height())), CornerRadius::ZERO, col);
         };
+        // the two numbers in the very same letter
+        let font = crate::theme::bold(if side { 17.0 } else { 13.0 });
+        let t = p.layout_no_wrap(time, font.clone(), MENUBAR_FG);
+        let pct = level.map(|b| (b, p.layout_no_wrap(format!("{b}%"), font, col)));
         if side {
-            let t = p.layout_no_wrap(time, crate::theme::bold(18.0), MENUBAR_FG);
-            let pct = level.map(|b| p.layout_no_wrap(format!("{b}%"), FontId::proportional(14.0), col));
-            let w = t.size().x + pct.as_ref().map_or(0.0, |g| 16.0 + 22.0 + 7.0 + g.size().x);
-            let x = c.x - w / 2.0;
-            p.galley(pos2(x, c.y - t.size().y / 2.0), t.clone(), MENUBAR_FG);
-            if let (Some(b), Some(g)) = (level, pct) {
-                let x = x + t.size().x + 16.0;
-                cell(pos2(x, c.y - 5.5), b, 20.0, 11.0);
-                p.galley(pos2(x + 29.0, c.y - g.size().y / 2.0), g, col);
+            // battery, then the time in the corner, in line with the key below
+            let x = room.right() - 10.0 - t.size().x;
+            p.galley(pos2(x, c.y - t.size().y / 2.0), t, MENUBAR_FG);
+            if let Some((b, g)) = pct {
+                let x = x - 16.0 - g.size().x;
+                cell(pos2(x - 29.0, c.y - 6.0), b, 21.0, 12.0);
+                p.galley(pos2(x, c.y - g.size().y / 2.0), g, col);
             }
         } else {
-            let Some(b) = level else {
-                p.text(c, Align2::CENTER_CENTER, time, crate::theme::bold(14.0), MENUBAR_FG);
+            let right = room.right() - 4.0;
+            let Some((b, g)) = pct else {
+                p.galley(pos2(right - t.size().x, c.y - t.size().y / 2.0), t, MENUBAR_FG);
                 return;
             };
-            p.text(pos2(c.x, c.y - 8.0), Align2::CENTER_CENTER, time, crate::theme::bold(14.0), MENUBAR_FG);
-            let g = p.layout_no_wrap(format!("{b}%"), FontId::proportional(11.0), col);
-            let w = 13.0 + 5.0 + g.size().x;
-            cell(pos2(c.x - w / 2.0, c.y + 5.0), b, 13.0, 8.0);
-            p.galley(pos2(c.x - w / 2.0 + 18.0, c.y + 9.0 - g.size().y / 2.0), g, col);
+            p.galley(pos2(right - t.size().x, c.y - 8.5 - t.size().y / 2.0), t, MENUBAR_FG);
+            let x = right - g.size().x;
+            cell(pos2(x - 18.0, c.y + 4.5), b, 13.0, 8.0);
+            p.galley(pos2(x, c.y + 8.5 - g.size().y / 2.0), g, col);
         }
-        ui.ctx().request_repaint_after(std::time::Duration::from_secs(20));
     }
 
     /// The song after this one in the set being played; `End` on the last one,
@@ -228,4 +231,6 @@ impl PalcoApp {
 }
 
 /// From this width on, the time and the battery stand side by side.
-pub(super) const CLOCK_WIDE: f32 = 122.0;
+pub(super) const CLOCK_WIDE: f32 = 156.0;
+/// The room they take one over the other.
+pub(super) const CLOCK_SMALL: f32 = 58.0;

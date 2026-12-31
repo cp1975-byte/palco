@@ -1431,9 +1431,9 @@ impl PalcoApp {
 
     // ------------------------------------------------------------ song header
 
-    /// How the song is shown on the left, and what can be done with it on the
-    /// right. Its name is in a bar of its own (see `name_bar`). A line under it
-    /// pulses with the metronome.
+    /// How the song is shown and what can be done with it, all on the left; the
+    /// time and the battery on the right. Its name is in a bar of its own (see
+    /// `name_bar`). A line under it pulses with the metronome.
     fn song_header(&mut self, ctx: &egui::Context, now: f64) {
         let wide = safe_rect(ctx).width() >= WIDE;
         egui::TopBottomPanel::top("menubar").exact_height(MENUBAR_H).frame(Frame::default().fill(MENUBAR_BG)).show_separator_line(false).show(ctx, |ui| {
@@ -1447,16 +1447,16 @@ impl PalcoApp {
                 actions.push((Icon::Edit, Panel::Editor));
             }
             actions.extend([(Icon::Annotate, Panel::Annotations), (Icon::Message, Panel::Messages), (Icon::Attach, Panel::Attachments), (Icon::Tag, Panel::Organizer), (Icon::Video, Panel::Video), (Icon::Pedals, Panel::Pedals)]);
-            // the clock has its place in the middle; the buttons share the rest
+            // the clock has its place in the right corner; the buttons share the rest
             let has_clock = self.lib.settings.show_clock;
             let buttons = actions.len() as f32 + 2.0;
             let space = full.width() - 12.0;
             let clock = match has_clock {
                 true if space - buttons * 42.0 >= tempo::CLOCK_WIDE => tempo::CLOCK_WIDE,
-                true => 50.0,
+                true => tempo::CLOCK_SMALL,
                 false => 0.0,
             };
-            let step = ((space - clock) / buttons).clamp(34.0, if wide { 46.0 } else { 42.0 });
+            let step = ((space - clock) / buttons).clamp(32.0, if wide { 46.0 } else { 42.0 });
             let mut lx = full.left() + 6.0;
             // how the song is shown, and the size of its text
             for which in [Icon::ViewScroll, Icon::Zoom] {
@@ -1482,16 +1482,16 @@ impl PalcoApp {
                     self.panel = None;
                 }
             }
-            let mut rx = full.right() - 6.0;
-            for (icon, panel) in actions.into_iter().rev() {
-                if rx - step < lx {
+            let rx = full.right() - 6.0;
+            for (icon, panel) in actions {
+                if lx + step > rx + 0.5 {
                     break;
                 }
-                let r = Rect::from_min_size(pos2(rx - step, full.top()), vec2(step, MENUBAR_H));
+                let r = Rect::from_min_size(pos2(lx, full.top()), vec2(step, MENUBAR_H));
                 self.menubar_button(ui, r, icon, panel);
-                rx -= step;
+                lx += step;
             }
-            if has_clock && rx - lx >= 40.0 {
+            if has_clock && rx - lx >= tempo::CLOCK_SMALL - 1.0 {
                 self.clock(ui, Rect::from_min_max(pos2(lx, full.top()), pos2(rx, full.bottom())));
             }
         });
@@ -3896,7 +3896,9 @@ impl PalcoApp {
         for (_, act) in &taken {
             self.pedal_do(*act, now);
         }
-        let hit = |k: Key| ctx.input(|i| i.key_pressed(k)) && !taken.iter().any(|t| t.0 == k);
+        // one press, one move: a foot left on the pedal must not run past songs
+        let fresh = pedal::pressed(ctx);
+        let hit = |k: Key| fresh.contains(&k) && !taken.iter().any(|t| t.0 == k);
         let down = hit(Key::PageDown) || hit(Key::Space) || hit(Key::ArrowDown);
         let up = hit(Key::PageUp) || hit(Key::ArrowUp);
         let (next, prev) = (hit(Key::ArrowRight), hit(Key::ArrowLeft));

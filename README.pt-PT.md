@@ -23,6 +23,12 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.8.1
+
+- **Barra de cima mais arrumada**: os ícones ficam todos à esquerda, e a bateria e as horas à direita, com os números do mesmo tamanho.
+- **Pedais de virar página**: manter o pedal (ou uma tecla) carregado passa agora só uma página ou uma música. Antes podia saltar músicas. A janela do projetor segue a mesma regra.
+- **Nome do pedal**: a página dos pedais mostra o nome do pedal ligado sem palavras a mais.
+
 ### 0.8.0
 
 - **Um visual novo**: azul-noite e âmbar, com ícones próprios do Palco, barra lateral no computador e barra em baixo no tablet. A página guarda o espaço para a música, e as cores e a barra podem mudar-se em Estilo.
