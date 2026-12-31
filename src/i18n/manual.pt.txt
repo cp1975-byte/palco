@@ -1,9 +1,10 @@
 # inicio Começar
 O essencial em dois minutos: onde está cada coisa.
 ## Os botões principais
-No tablet deitado e no computador ficam à esquerda; no telemóvel ficam em baixo.
+No tablet deitado e no computador ficam numa barra à esquerda, que se esconde e volta a aparecer com o botão dos três traços; no telemóvel ficam em baixo.
 - [Músicas]: a biblioteca, com todas as suas músicas.
 - [Alinhamentos]: as listas para tocar, e as pastas.
+- [Calendário]: os seus concertos e ensaios por dia, cada um com o seu alinhamento.
 - [Faixas]: metrónomo, rolagem automática, faixas de acompanhamento, pad e bateria.
 - [Estúdio IA]: só no computador; cria uma música a partir de uma gravação.
 - [Ligar]: partilhar e imprimir a música. No telemóvel está no botão redondo, no canto da música.
@@ -25,11 +26,11 @@ Escreva em [Pesquisar músicas]: procura pelo título, pelo artista e pelo resto
 ## Filtros
 - [Todas] e [Favoritas].
 - [Pastas]: por exemplo uma por banda.
-- [Grupos]: por etiqueta, estrelas, artista ou tom.
+- [Grupos]: por etiqueta, estrelas, artista ou tom. Com [Separar por banda], cada banda tem as suas etiquetas: a banda é a pasta onde a música está ou, sem pasta, o artista.
 - [Tocadas há pouco]: para voltar ao que tocou.
 - [Música ao calhas]: abre uma qualquer.
 ## Favoritas, estrelas e etiquetas
-Em [Organizador], o ícone da etiqueta na barra de cima, marca a música aberta como favorita, dá-lhe de uma a cinco estrelas e junta etiquetas (por exemplo Louvor, Casamento, Lenta). Também vê ali os favoritos e as músicas no mesmo tom.
+Em [Organizador], o ícone da etiqueta, marca a música aberta como favorita, dá-lhe de uma a cinco estrelas e junta etiquetas (por exemplo Louvor, Casamento, Lenta). Também vê ali os favoritos e as músicas no mesmo tom.
 ## Fazer um alinhamento do que está à vista
 Depois de filtrar, toque em [+ Alinhamento com estas].
 ## Arrumar tudo de uma vez
@@ -76,9 +77,10 @@ As setas do editor desfazem e refazem. No computador também Ctrl+Z e Ctrl+Y. Na
 
 # tocar Tocar: o ecrã da música
 O que está à volta da música e como a ver.
-## A barra de cima
-- À esquerda, por esta ordem: modo de visualização, tamanho do texto, editar, anotações, mensagens, anexos, organizador (favorita, estrelas e etiquetas), projetor e pedais.
-- À direita, as horas e a bateria.
+## A barra de cima e a barra lateral
+- Tablet deitado e computador: em cima estão só o nome da música, o andamento, o tom, as horas e a bateria. Os botões da música estão na segunda coluna da barra lateral.
+- O botão dos três traços esconde a barra lateral, para a música ocupar o ecrã todo, e volta a mostrá-la. Com ela escondida, a nota ao lado abre logo as músicas. A app lembra-se da escolha.
+- Tablet em pé e telemóvel: os mesmos botões estão em cima, à esquerda, com as horas e a bateria à direita. Por ordem: modo de visualização, tamanho do texto, editar, anotações, mensagens, anexos, organizador (favorita, estrelas e etiquetas), projetor e pedais.
 ## As ferramentas no botão redondo
 [Ferramentas para tocar] é o botão redondo no canto de baixo, à direita. Um toque abre-o; outro toque fecha-o.
 - Metrónomo: liga e desliga, com o BPM à vista.
@@ -86,7 +88,7 @@ O que está à volta da música e como a ver.
 - Faixas de acompanhamento e partilha.
 - Fechado, continua a piscar com o metrónomo e mostra quanto falta da rolagem.
 ## A barra das partes
-Aparece por baixo da barra de cima quando usa um alinhamento, ou sempre, com [Barra de baixo (secções e posição)] ligada em [Mais] › [Definições].
+Aparece em baixo quando usa um alinhamento, ou sempre, com [Barra de baixo (secções e posição)] ligada em [Mais] › [Definições].
 - Mostra em que música do alinhamento vai e qual é a seguinte.
 - Toque no nome de uma parte (verso, refrão…) para saltar para ela. Com o projetor ligado, essa parte vai também para o projetor.
 ## O nome, o BPM e o tom
@@ -135,6 +137,8 @@ As listas para o concerto, a missa ou o ensaio.
 Uma pasta junta as músicas de uma banda ou de um tema. Um alinhamento é a lista de um dia, pela ordem em que se toca. Uma música pode estar em vários.
 ## Criar
 Escreva o nome em [Nome do novo alinhamento] e toque em [Criar]. Depois, com [+ Adicionar músicas], toque nas músicas pela ordem que quer. Pode ir buscá-las à biblioteca ou só a uma pasta.
+## Alinhamentos por banda
+Em [Alinhamentos], ligue [Separar por banda] para ver os de cada banda juntos. Em [Data, notas e partilha] escolhe a [Banda] do alinhamento; sem escolha, conta a banda a que pertencem todas as músicas dele.
 ## Ordenar
 Arraste pelas riscas à direita. Em [Ordenar…] há título, artista, tom e baralhar, e pode desfazer.
 ## Tocar
@@ -145,6 +149,10 @@ Em cada música do alinhamento, [Tom neste alinhamento] muda o tom sem mexer na 
 [+ Por arranjar] guarda o lugar só com o nome, para tratar dela mais tarde.
 ## Notas e partilha
 Em [Notas e partilha] põe a data e notas, fixa o alinhamento no topo, copia a lista, guarda-a em texto, duplica-a ou usa [Enviar pacote (com as músicas)], um ficheiro que outro Palco abre com tudo lá dentro.
+## Marcar no calendário
+Abra [Calendário], toque no dia e em [+ Marcar neste dia]. Escolha a etiqueta (concerto, ensaio, festa…), a hora, o local e o alinhamento; em [Novo alinhamento] cria logo a lista desse dia.
+## Tocar a partir do calendário
+Ao tocar num dia vê o que está marcado e as músicas por ordem, com o tom. Toque em [Tocar] para começar do princípio, ou numa música para começar nela. Para mudar ou apagar, toque no nome do evento.
 
 # faixas Metrónomo, rolagem e faixas
 Tudo em [Faixas].
@@ -165,7 +173,7 @@ Segue o tempo e o compasso da música. [Virada] faz uma passagem no compasso seg
 # partituras Partituras, notas e desenhos
 Juntar ficheiros à música e escrever por cima.
 ## Anexos
-Em [Mais] › [Esta música] › [Ficheiros da música], ou no ícone do clipe da barra de cima, junta a partitura (PDF ou imagem), o áudio e links do YouTube ou de outros sites.
+Em [Mais] › [Esta música] › [Ficheiros da música], ou no ícone do clipe, junta a partitura (PDF ou imagem), o áudio e links do YouTube ou de outros sites.
 ## Marcadores e repetições
 - [Marcar esta página] deixa saltar para ela mais tarde.
 - [Ligar dois sítios (repetições)]: toque no sinal de repetição e depois no destino. Fica um círculo que salta com um toque.
@@ -202,7 +210,7 @@ Vários aparelhos a tocar juntos.
 ## Ligar a banda
 Todos na mesma rede WiFi. Um aparelho escolhe [Ser o líder (os outros seguem este)] e os outros [Seguir um líder]. Todos veem a mesma música e a mesma página. Com a opção ligada, recebem também as músicas que lhes faltam.
 ## Mensagens
-Em [Mensagens], o ícone do balão na barra de cima, escreva um aviso ou use um dos rápidos, como «Repetir o refrão». Aparece em grande por cima da música; se este aparelho for o líder, aparece em toda a banda.
+Em [Mensagens], o ícone do balão, escreva um aviso ou use um dos rápidos, como «Repetir o refrão». Aparece em grande por cima da música; se este aparelho for o líder, aparece em toda a banda.
 ## Projetor
 [Ligar o projetor] mostra só a letra numa televisão ou noutro ecrã: abra nesse aparelho o endereço indicado. Pode pôr o ecrã preto, mostrar só o título e escolher quantas linhas aparecem de cada vez.
 ## (pc) Janela de projeção

@@ -7,6 +7,7 @@ pub mod app;
 pub mod audio;
 pub mod chords;
 pub mod ime;
+pub mod gigs;
 pub mod library;
 pub mod lyrics;
 pub mod lyricsites;

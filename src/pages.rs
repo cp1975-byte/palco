@@ -129,7 +129,7 @@ pub fn column_count(setting: usize, width: f32, height: f32) -> usize {
     match setting {
         1..=3 => setting,
         _ => {
-            if width >= 880.0 && width > height * 1.2 {
+            if width >= 780.0 && width > height * 1.2 {
                 2
             } else {
                 1
@@ -229,6 +229,8 @@ mod tests {
     fn auto_columns() {
         assert_eq!(column_count(0, 960.0, 560.0), 2);
         assert_eq!(column_count(0, 600.0, 900.0), 1);
+        // a tablet lying down with the side bar open
+        assert_eq!(column_count(0, 830.0, 440.0), 2);
         assert_eq!(column_count(3, 600.0, 900.0), 3);
     }
 }

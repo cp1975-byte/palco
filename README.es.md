@@ -25,6 +25,16 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.10.0
+
+- **Calendario**: actuaciones, ensayos y otras fechas, cada tipo con su icono, con la hora, el lugar, notas y el repertorio que se va a tocar. Tiene su propio botón en la barra inferior.
+- **Etiquetas por banda**: las etiquetas de cada banda aparecen separadas. Los repertorios también se pueden separar: active "Separar por banda" y elija la banda de cada repertorio.
+- **Tableta en horizontal**: los botones están ahora en una barra lateral que se puede ocultar, para que quepa más canción en la pantalla.
+- **Una sola barra abajo**: el repertorio que se está tocando y la próxima canción están junto a los demás botones.
+- **Más**: los iconos y las secciones de arriba quedan fijos mientras el resto se desplaza.
+- **Número de canciones**: con un filtro activo, cuenta solo las canciones mostradas.
+- **Editor de acordes**: editar una línea de acordes que termina en un comentario ya no pone los acordes encima del comentario.
+
 ### 0.9.0
 
 - **Un manual dentro de la app**: 18 capítulos explican, paso a paso, todo lo que hace Palco. Se propone la primera vez que se abre la app, justo después del idioma, y queda en Más ▸ Ajustes ▸ Manual, con búsqueda. En portugués, inglés, francés y español.

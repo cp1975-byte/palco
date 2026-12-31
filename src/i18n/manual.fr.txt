@@ -1,9 +1,10 @@
 # inicio Pour commencer
 L'essentiel en deux minutes : où se trouve chaque chose.
 ## Les boutons principaux
-Sur une tablette tenue à l'horizontale et sur l'ordinateur, ils sont à gauche ; sur le téléphone, ils sont en bas.
+Sur une tablette tenue à l'horizontale et sur l'ordinateur, ils sont dans une barre à gauche, que le bouton aux trois traits masque et fait revenir ; sur le téléphone, ils sont en bas.
 - [Músicas] : la bibliothèque, avec toutes vos chansons.
 - [Alinhamentos] : les listes pour jouer, et les dossiers.
+- [Calendário] : vos concerts et répétitions par jour, chacun avec sa setlist.
 - [Faixas] : métronome, défilement automatique, pistes d'accompagnement, nappe et batterie.
 - [Estúdio IA] : seulement sur l'ordinateur ; crée une chanson à partir d'un enregistrement.
 - [Ligar] : partager et imprimer la chanson. Sur le téléphone, c'est dans le bouton rond, au coin de la chanson.
@@ -25,11 +26,11 @@ Trouver, ranger et récupérer des chansons.
 ## Filtres
 - [Todas] et [Favoritas].
 - [Pastas] : par exemple un par groupe.
-- [Grupos] : par étiquette, étoiles, artiste ou tonalité.
+- [Grupos] : par étiquette, étoiles, artiste ou tonalité. Avec [Separar por banda], chaque groupe a ses étiquettes : le groupe est le dossier où se trouve la chanson ou, sans dossier, l'artiste.
 - [Tocadas há pouco] : pour revenir à ce que vous avez joué.
 - [Música ao calhas] : en ouvre une au hasard.
 ## Favorites, étoiles et étiquettes
-Dans [Organizador], l'icône de l'étiquette dans la barre du haut, vous marquez la chanson ouverte comme favorite, lui donnez de une à cinq étoiles et ajoutez des étiquettes (par exemple Louange, Mariage, Lente). Vous y voyez aussi les favorites et les chansons dans la même tonalité.
+Dans [Organizador], l'icône de l'étiquette, vous marquez la chanson ouverte comme favorite, lui donnez de une à cinq étoiles et ajoutez des étiquettes (par exemple Louange, Mariage, Lente). Vous y voyez aussi les favorites et les chansons dans la même tonalité.
 ## Faire une setlist avec ce qui est affiché
 Après avoir filtré, touchez [+ Alinhamento com estas].
 ## Tout ranger d'un coup
@@ -76,9 +77,10 @@ Les flèches de l'éditeur annulent et rétablissent. Sur l'ordinateur, aussi Ct
 
 # tocar Jouer : l'écran de la chanson
 Ce qu'il y a autour de la chanson et comment la voir.
-## La barre du haut
-- À gauche, dans cet ordre : mode d'affichage, taille du texte, modifier, annotations, messages, pièces jointes, organiseur (favorite, étoiles et étiquettes), projecteur et pédales.
-- À droite, l'heure et la batterie.
+## La barre du haut et la barre latérale
+- Tablette à l'horizontale et ordinateur : en haut, il n'y a que le nom de la chanson, le tempo, la tonalité, l'heure et la batterie. Les boutons de la chanson sont dans la deuxième colonne de la barre latérale.
+- Le bouton aux trois traits masque la barre latérale, pour que la chanson occupe tout l'écran, et la fait revenir. Quand elle est masquée, la note à côté ouvre tout de suite les chansons. L'app se souvient de votre choix.
+- Tablette à la verticale et téléphone : les mêmes boutons sont en haut à gauche, avec l'heure et la batterie à droite. Dans l'ordre : mode d'affichage, taille du texte, modifier, annotations, messages, pièces jointes, organiseur (favorite, étoiles et étiquettes), projecteur et pédales.
 ## Les outils dans le bouton rond
 [Ferramentas para tocar] est le bouton rond dans le coin en bas à droite. Un toucher l'ouvre ; un autre le ferme.
 - Métronome : s'allume et s'éteint, avec le BPM affiché.
@@ -86,7 +88,7 @@ Ce qu'il y a autour de la chanson et comment la voir.
 - Pistes d'accompagnement et partage.
 - Fermé, il continue à clignoter avec le métronome et montre ce qu'il reste du défilement.
 ## La barre des parties
-Elle apparaît sous la barre du haut quand vous utilisez une setlist, ou toujours, avec [Barra de baixo (secções e posição)] activé dans [Mais] › [Definições].
+Elle apparaît en bas quand vous utilisez une setlist, ou toujours, avec [Barra de baixo (secções e posição)] activé dans [Mais] › [Definições].
 - Elle montre à quelle chanson de la setlist vous êtes et quelle est la suivante.
 - Touchez le nom d'une partie (couplet, refrain…) pour y aller. Avec le projecteur allumé, cette partie va aussi au projecteur.
 ## Le nom, le BPM et la tonalité
@@ -135,6 +137,8 @@ Les listes pour le concert, la messe ou la répétition.
 Un dossier réunit les chansons d'un groupe ou d'un thème. Une setlist est la liste d'un jour, dans l'ordre où l'on joue. Une chanson peut être dans plusieurs.
 ## Créer
 Écrivez le nom dans [Nome do novo alinhamento] et touchez [Criar]. Puis, avec [+ Adicionar músicas], touchez les chansons dans l'ordre voulu. Vous pouvez les prendre dans la bibliothèque ou dans un seul dossier.
+## Setlists par groupe
+Dans [Alinhamentos], activez [Separar por banda] pour voir ensemble celles de chaque groupe. Dans [Data, notas e partilha], choisissez le [Banda] de la setlist ; sans choix, c'est le groupe auquel appartiennent toutes ses chansons.
 ## Trier
 Faites glisser par les lignes à droite. Dans [Ordenar…] il y a titre, artiste, tonalité et mélanger, et vous pouvez annuler.
 ## Jouer
@@ -145,6 +149,10 @@ Pour chaque chanson de la setlist, [Tom neste alinhamento] change la tonalité s
 [+ Por arranjar] garde la place avec seulement le nom, pour s'en occuper plus tard.
 ## Notes et partage
 Dans [Notas e partilha], vous mettez la date et des notes, épinglez la setlist en haut, copiez la liste, l'enregistrez en texte, la dupliquez ou utilisez [Enviar pacote (com as músicas)], un fichier qu'un autre Palco ouvre avec tout dedans.
+## Ajouter au calendrier
+Ouvrez [Calendário], touchez le jour puis [+ Marcar neste dia]. Choisissez l'étiquette (concert, répétition, fête…), l'heure, le lieu et la setlist ; [Novo alinhamento] crée tout de suite la liste de ce jour.
+## Jouer depuis le calendrier
+Touchez un jour pour voir ce qui est prévu et ses chansons dans l'ordre, avec leur tonalité. Touchez [Tocar] pour commencer du début, ou une chanson pour commencer par elle. Pour modifier ou supprimer un événement, touchez son nom.
 
 # faixas Métronome, défilement et pistes
 Tout est dans [Faixas].
@@ -165,7 +173,7 @@ Elle suit le tempo et la mesure de la chanson. [Virada] fait un break à la mesu
 # partituras Partitions, notes et dessins
 Joindre des fichiers à la chanson et écrire dessus.
 ## Pièces jointes
-Dans [Mais] › [Esta música] › [Ficheiros da música], ou avec l'icône du trombone dans la barre du haut, ajoutez la partition (PDF ou image), l'audio et des liens YouTube ou d'autres sites.
+Dans [Mais] › [Esta música] › [Ficheiros da música], ou avec l'icône du trombone, ajoutez la partition (PDF ou image), l'audio et des liens YouTube ou d'autres sites.
 ## Repères et reprises
 - [Marcar esta página] permet d'y revenir plus tard.
 - [Ligar dois sítios (repetições)] : touchez le signe de reprise puis la destination. Il reste un cercle qui y saute d'un toucher.
@@ -202,7 +210,7 @@ Plusieurs appareils qui jouent ensemble.
 ## Relier le groupe
 Tous sur le même réseau WiFi. Un appareil choisit [Ser o líder (os outros seguem este)] et les autres [Seguir um líder]. Tous voient la même chanson et la même page. Avec l'option activée, ils reçoivent aussi les chansons qui leur manquent.
 ## Messages
-Dans [Mensagens], l'icône de la bulle dans la barre du haut, écrivez un avis ou utilisez un des messages rapides, comme « Répéter le refrain ». Il s'affiche en grand sur la chanson ; si cet appareil est le meneur, il s'affiche dans tout le groupe.
+Dans [Mensagens], l'icône de la bulle, écrivez un avis ou utilisez un des messages rapides, comme « Répéter le refrain ». Il s'affiche en grand sur la chanson ; si cet appareil est le meneur, il s'affiche dans tout le groupe.
 ## Projecteur
 [Ligar o projetor] montre seulement les paroles sur une télévision ou un autre écran : ouvrez sur cet appareil l'adresse indiquée. Vous pouvez mettre l'écran en noir, montrer seulement le titre et choisir combien de lignes apparaissent à la fois.
 ## (pc) Fenêtre de projection

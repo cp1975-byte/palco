@@ -73,8 +73,44 @@ impl PalcoApp {
             Panel::ImportSets => tr("Alinhamentos do ficheiro"),
             Panel::LyricsOnly => tr("Só a letra"),
             Panel::Manual => self.manual_title(),
+            Panel::Calendar => self.calendar_title(),
         };
-        let done = modal_frame(ctx, title, |ui| match panel {
+        // the month and the day beside it need more room than a menu
+        let size = if panel == Panel::Calendar { self.calendar_size(ctx.screen_rect().size()) } else { vec2(MODAL_W, MODAL_H) };
+        // the parts of "More" and "Style" stay in sight while their contents scroll
+        let part = std::cell::Cell::new(match panel {
+            Panel::Utilities => self.util_tab.unwrap_or(if self.current.is_some() { 0 } else { 1 }),
+            Panel::Style => self.style_tab,
+            _ => 0,
+        });
+        let pinned = |ui: &mut Ui| {
+            let mut tab = part.get();
+            match panel {
+                Panel::Utilities => {
+                    ui.add_space(2.0);
+                    let tiles = [
+                        (Icon::Songs, tr("Esta música")),
+                        (Icon::Plus, tr("Adicionar")),
+                        (Icon::Metronome, tr("Ferramentas")),
+                        (Icon::Link, tr("Ligações")),
+                        (Icon::Books, tr("Biblioteca")),
+                        (Icon::Settings, tr("Definições")),
+                    ];
+                    section_tiles(ui, &tiles, &mut tab);
+                    ui.add_space(6.0);
+                }
+                Panel::Style => {
+                    let w = ui.available_width();
+                    segmented(ui, &[tr("Tom"), tr("Acordes"), tr("Texto"), tr("Ecrã")], &mut tab, w);
+                    ui.add_space(6.0);
+                }
+                _ => {}
+            }
+            part.set(tab);
+            tab
+        };
+        let done = modal_frame_pinned(ctx, title, size, pinned, |ui| match panel {
+            Panel::Calendar => self.calendar_panel(ui, now),
             Panel::Share => self.share_panel(ui, now),
             Panel::Video => self.present_panel(ui),
             Panel::Attachments => self.attachments_panel(ui, now),
@@ -88,8 +124,8 @@ impl PalcoApp {
             Panel::Profiles => self.profiles_panel(ui, now),
             Panel::Playback => self.playback_panel(ui, now),
             Panel::Pedals => self.pedals_panel(ui, now),
-            Panel::Utilities => self.utilities_panel(ui, now),
-            Panel::Style => self.style_panel(ui),
+            Panel::Utilities => self.utilities_panel(ui, now, part.get()),
+            Panel::Style => self.style_panel(ui, part.get()),
             Panel::Annotations => self.annotations_panel(ui),
             Panel::Organizer => self.organizer_panel(ui, now),
             Panel::Messages => self.messages_panel(ui, now),
@@ -120,7 +156,7 @@ impl PalcoApp {
                 }
             }
         });
-        if done {
+        if done && !self.calendar_back(now) {
             if panel == Panel::Editor {
                 self.save_editor(now);
             }
@@ -383,23 +419,8 @@ impl PalcoApp {
 
     /// The utilities: six sections to choose from at the top, and only the
     /// chosen one below, in cards of related choices.
-    fn utilities_panel(&mut self, ui: &mut Ui, now: f64) {
-        let mut tab = self.util_tab.unwrap_or(if self.current.is_some() { 0 } else { 1 });
-        ui.add_space(4.0);
-        section_tiles(
-            ui,
-            &[
-                (Icon::Songs, tr("Esta música")),
-                (Icon::Plus, tr("Adicionar")),
-                (Icon::Metronome, tr("Ferramentas")),
-                (Icon::Link, tr("Ligações")),
-                (Icon::Books, tr("Biblioteca")),
-                (Icon::Settings, tr("Definições")),
-            ],
-            &mut tab,
-        );
+    fn utilities_panel(&mut self, ui: &mut Ui, now: f64, tab: usize) {
         self.util_tab = Some(tab);
-        ui.add_space(4.0);
         match tab {
             0 => self.utilities_song(ui, now),
             1 => self.utilities_add(ui, now),
@@ -640,10 +661,9 @@ impl PalcoApp {
         });
     }
 
-    fn style_panel(&mut self, ui: &mut Ui) {
+    fn style_panel(&mut self, ui: &mut Ui, tab: usize) {
         let w = ui.available_width();
-        segmented(ui, &[tr("Tom"), tr("Acordes"), tr("Texto"), tr("Ecrã")], &mut self.style_tab, w);
-        ui.add_space(8.0);
+        self.style_tab = tab;
         let before = serde_json::to_string(&self.lib.settings).unwrap_or_default();
         match self.style_tab {
             0 => self.key_tab(ui),
@@ -972,11 +992,28 @@ impl PalcoApp {
                 }
             });
             // other tags already used in the library, one tap to add
-            let others: Vec<String> = self.lib.groups().tags.into_iter().map(|t| t.0).filter(|t| !tags.iter().any(|x| x.eq_ignore_ascii_case(t))).collect();
-            if !others.is_empty() {
+            let used = self.lib.groups();
+            let free = |t: &String| !tags.iter().any(|x| x.to_lowercase() == t.to_lowercase());
+            let mut others: Vec<String> = used.tags.into_iter().map(|t| t.0).filter(free).collect();
+            let mut rows: Vec<(String, Vec<String>)> = Vec::new();
+            if self.lib.settings.tags_by_band {
+                // those of the song's own band first
+                let mine: Vec<String> = self.lib.song_bands(song.id).iter().map(|b| b.to_lowercase()).collect();
+                for (band, of) in used.band_tags {
+                    if mine.contains(&band.to_lowercase()) {
+                        let of: Vec<String> = of.into_iter().map(|t| t.0).filter(free).collect();
+                        others.retain(|t| !of.iter().any(|x| x.to_lowercase() == t.to_lowercase()));
+                        rows.push((format!("{band}:"), of));
+                    }
+                }
+                rows.push((tr("Outras bandas:").into(), others));
+            } else {
+                rows.push((tr("Usadas:").into(), others));
+            }
+            for (label, of) in rows.into_iter().filter(|r| !r.1.is_empty()) {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(tr("Usadas:")).size(12.0).color(DARK_LABEL));
-                    for t in others {
+                    ui.label(RichText::new(label).size(12.0).color(DARK_LABEL));
+                    for t in of {
                         if ui.small_button(format!("+ {t}")).clicked() {
                             tags.push(t);
                             changed = true;

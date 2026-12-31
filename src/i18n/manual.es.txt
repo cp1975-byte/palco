@@ -1,9 +1,10 @@
 # inicio Empezar
 Lo esencial en dos minutos: dónde está cada cosa.
 ## Los botones principales
-En una tableta en horizontal y en el ordenador están a la izquierda; en el móvil están abajo.
+En una tableta en horizontal y en el ordenador están en una barra a la izquierda, que se oculta y vuelve a aparecer con el botón de las tres rayas; en el móvil están abajo.
 - [Músicas]: la biblioteca, con todas sus canciones.
 - [Alinhamentos]: las listas para tocar, y las carpetas.
+- [Calendário]: sus conciertos y ensayos por día, cada uno con su repertorio.
 - [Faixas]: metrónomo, desplazamiento automático, pistas de acompañamiento, colchón y batería.
 - [Estúdio IA]: solo en el ordenador; crea una canción a partir de una grabación.
 - [Ligar]: compartir e imprimir la canción. En el móvil está en el botón redondo, en la esquina de la canción.
@@ -25,11 +26,11 @@ Escriba en [Pesquisar músicas]: busca en el título, en el artista y en el rest
 ## Filtros
 - [Todas] y [Favoritas].
 - [Pastas]: por ejemplo una por banda.
-- [Grupos]: por etiqueta, estrellas, artista o tono.
+- [Grupos]: por etiqueta, estrellas, artista o tono. Con [Separar por banda], cada banda tiene sus etiquetas: la banda es la carpeta donde está la canción o, sin carpeta, el artista.
 - [Tocadas há pouco]: para volver a lo que tocó.
 - [Música ao calhas]: abre una cualquiera.
 ## Favoritas, estrellas y etiquetas
-En [Organizador], el icono de la etiqueta en la barra de arriba, marca la canción abierta como favorita, le da de una a cinco estrellas y añade etiquetas (por ejemplo Alabanza, Boda, Lenta). También ve allí las favoritas y las canciones en el mismo tono.
+En [Organizador], el icono de la etiqueta, marca la canción abierta como favorita, le da de una a cinco estrellas y añade etiquetas (por ejemplo Alabanza, Boda, Lenta). También ve allí las favoritas y las canciones en el mismo tono.
 ## Hacer un repertorio con lo que está a la vista
 Después de filtrar, toque [+ Alinhamento com estas].
 ## Ordenarlo todo de una vez
@@ -76,9 +77,10 @@ Las flechas del editor deshacen y rehacen. En el ordenador también Ctrl+Z y Ctr
 
 # tocar Tocar: la pantalla de la canción
 Lo que hay alrededor de la canción y cómo verla.
-## La barra de arriba
-- A la izquierda, en este orden: modo de visualización, tamaño del texto, editar, anotaciones, mensajes, adjuntos, organizador (favorita, estrellas y etiquetas), proyector y pedales.
-- A la derecha, la hora y la batería.
+## La barra de arriba y la barra lateral
+- Tableta en horizontal y ordenador: arriba solo están el nombre de la canción, el tempo, el tono, la hora y la batería. Los botones de la canción están en la segunda columna de la barra lateral.
+- El botón de las tres rayas oculta la barra lateral, para que la canción ocupe toda la pantalla, y la vuelve a mostrar. Mientras está oculta, la nota de al lado abre enseguida las canciones. La app recuerda la elección.
+- Tableta en vertical y móvil: los mismos botones están arriba a la izquierda, con la hora y la batería a la derecha. Por orden: modo de visualización, tamaño del texto, editar, anotaciones, mensajes, adjuntos, organizador (favorita, estrellas y etiquetas), proyector y pedales.
 ## Las herramientas del botón redondo
 [Ferramentas para tocar] es el botón redondo de la esquina de abajo, a la derecha. Un toque lo abre; otro toque lo cierra.
 - Metrónomo: se enciende y se apaga, con el BPM a la vista.
@@ -86,7 +88,7 @@ Lo que hay alrededor de la canción y cómo verla.
 - Pistas de acompañamiento y compartir.
 - Cerrado, sigue parpadeando con el metrónomo y muestra cuánto falta del desplazamiento.
 ## La barra de las partes
-Aparece debajo de la barra de arriba cuando usa un repertorio, o siempre, con [Barra de baixo (secções e posição)] activada en [Mais] › [Definições].
+Aparece abajo cuando usa un repertorio, o siempre, con [Barra de baixo (secções e posição)] activada en [Mais] › [Definições].
 - Muestra en qué canción del repertorio va y cuál es la siguiente.
 - Toque el nombre de una parte (estrofa, estribillo…) para saltar a ella. Con el proyector encendido, esa parte va también al proyector.
 ## El nombre, el BPM y el tono
@@ -135,6 +137,8 @@ Las listas para el concierto, la misa o el ensayo.
 Una carpeta reúne las canciones de una banda o de un tema. Un repertorio es la lista de un día, en el orden en que se toca. Una canción puede estar en varios.
 ## Crear
 Escriba el nombre en [Nome do novo alinhamento] y toque [Criar]. Después, con [+ Adicionar músicas], toque las canciones en el orden que quiera. Puede tomarlas de la biblioteca o de una sola carpeta.
+## Repertorios por banda
+En [Alinhamentos], active [Separar por banda] para ver juntos los de cada banda. En [Data, notas e partilha] elige la [Banda] del repertorio; si no elige, cuenta la banda a la que pertenecen todas sus canciones.
 ## Ordenar
 Arrastre por las rayas de la derecha. En [Ordenar…] hay título, artista, tono y mezclar, y puede deshacer.
 ## Tocar
@@ -145,6 +149,10 @@ En cada canción del repertorio, [Tom neste alinhamento] cambia el tono sin toca
 [+ Por arranjar] guarda el sitio solo con el nombre, para ocuparse de ella más tarde.
 ## Notas y compartir
 En [Notas e partilha] pone la fecha y notas, fija el repertorio arriba, copia la lista, la guarda como texto, la duplica o usa [Enviar pacote (com as músicas)], un archivo que otro Palco abre con todo dentro.
+## Añadir al calendario
+Abra [Calendário], toque el día y luego [+ Marcar neste dia]. Elija la etiqueta (concierto, ensayo, fiesta…), la hora, el lugar y el repertorio; [Novo alinhamento] crea enseguida la lista de ese día.
+## Tocar desde el calendario
+Al tocar un día ve lo que hay previsto y sus canciones en orden, con el tono. Toque [Tocar] para empezar desde el principio, o una canción para empezar por ella. Para cambiar o borrar un evento, toque su nombre.
 
 # faixas Metrónomo, desplazamiento y pistas
 Todo en [Faixas].
@@ -165,7 +173,7 @@ Sigue el tempo y el compás de la canción. [Virada] hace un redoble en el comp�
 # partituras Partituras, notas y dibujos
 Juntar archivos a la canción y escribir encima.
 ## Adjuntos
-En [Mais] › [Esta música] › [Ficheiros da música], o en el icono del clip de la barra de arriba, añada la partitura (PDF o imagen), el audio y enlaces de YouTube o de otros sitios.
+En [Mais] › [Esta música] › [Ficheiros da música], o en el icono del clip, añada la partitura (PDF o imagen), el audio y enlaces de YouTube o de otros sitios.
 ## Marcadores y repeticiones
 - [Marcar esta página] permite saltar a ella más tarde.
 - [Ligar dois sítios (repetições)]: toque el signo de repetición y después el destino. Queda un círculo que salta con un toque.
@@ -202,7 +210,7 @@ Varios dispositivos tocando juntos.
 ## Conectar la banda
 Todos en la misma red WiFi. Un dispositivo elige [Ser o líder (os outros seguem este)] y los demás [Seguir um líder]. Todos ven la misma canción y la misma página. Con la opción activada, reciben también las canciones que les faltan.
 ## Mensajes
-En [Mensagens], el icono del globo en la barra de arriba, escriba un aviso o use uno de los rápidos, como «Repetir el estribillo». Aparece en grande sobre la canción; si este dispositivo es el líder, aparece en toda la banda.
+En [Mensagens], el icono del globo, escriba un aviso o use uno de los rápidos, como «Repetir el estribillo». Aparece en grande sobre la canción; si este dispositivo es el líder, aparece en toda la banda.
 ## Proyector
 [Ligar o projetor] muestra solo la letra en un televisor o en otra pantalla: abra en ese dispositivo la dirección indicada. Puede poner la pantalla en negro, mostrar solo el título y elegir cuántas líneas aparecen cada vez.
 ## (pc) Ventana de proyección

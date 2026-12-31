@@ -11,6 +11,7 @@ mod manual;
 mod media;
 mod panels;
 mod autocopy;
+mod calendar;
 pub mod pedal;
 mod pcsync;
 mod present;
@@ -81,6 +82,8 @@ pub(crate) enum Panel {
     ImportSets,
     /// everything the app does, in chapters
     Manual,
+    /// concerts and rehearsals, each with its set
+    Calendar,
 }
 
 pub(crate) struct Metronome {
@@ -98,6 +101,8 @@ pub(crate) enum LibFilter {
     Artist(String),
     Key(String),
     Tag(String),
+    /// a tag, only in the songs of one band ("" = songs of no band)
+    BandTag(String, String),
     NoTags,
     /// at least this many stars
     Stars(u8),
@@ -111,6 +116,7 @@ impl LibFilter {
             LibFilter::Artist(a) => crate::tf!("Só de {a}"),
             LibFilter::Key(k) => crate::tf!("Só em tom de {k}"),
             LibFilter::Tag(t) => crate::tf!("Etiqueta: {t}"),
+            LibFilter::BandTag(b, t) => format!("{} · {t}", band_name(b)),
             LibFilter::NoTags => tr("Sem etiquetas").to_string(),
             LibFilter::Stars(n) => crate::tf!("{n} estrelas ou mais"),
             LibFilter::Recent => tr("Tocadas há pouco").to_string(),
@@ -122,11 +128,17 @@ impl LibFilter {
             LibFilter::Artist(a) => a.clone(),
             LibFilter::Key(k) => crate::tf!("Tom de {k}"),
             LibFilter::Tag(t) => t.clone(),
+            LibFilter::BandTag(b, t) => format!("{} · {t}", band_name(b)),
             LibFilter::NoTags => tr("Sem etiquetas").to_string(),
             LibFilter::Stars(n) => crate::tf!("{n}+ estrelas"),
             LibFilter::Recent => tr("Recentes").to_string(),
         }
     }
+}
+
+/// A band's name as lists show it.
+pub(crate) fn band_name(band: &str) -> &str {
+    if band.is_empty() { tr("Sem banda") } else { band }
 }
 
 pub(crate) struct Autoscroll {
@@ -247,6 +259,7 @@ pub struct PalcoApp {
     ask_manual: bool,
     /// The manual: the open chapter (None: the list) and what is searched.
     manual_chapter: Option<usize>,
+    calendar: calendar::CalState,
     manual_search: String,
     /// A chapter was just opened: show it from its top.
     manual_top: bool,
@@ -596,6 +609,7 @@ impl PalcoApp {
             ask_language: false,
             ask_manual: false,
             manual_chapter: None,
+            calendar: calendar::CalState::new(shot),
             manual_search: String::new(),
             manual_top: false,
             chord_lookup: String::new(),
@@ -658,6 +672,12 @@ impl PalcoApp {
             Some(o) if o.starts_with("manual") => {
                 app.open_manual();
                 app.manual_chapter = o.strip_prefix("manual:").and_then(|n| n.parse().ok());
+            }
+            Some(o) if o.starts_with("calendar") => {
+                app.panel = Some(Panel::Calendar);
+                if o == "calendar:edit" {
+                    app.calendar_edit_first();
+                }
             }
             Some("songs") => app.songs_open = true,
             Some("sets") => {
@@ -1312,33 +1332,71 @@ impl PalcoApp {
 
     // ------------------------------------------------------------ navigation
 
-    /// The places of the app: a rail down the left side, or a row of tabs at
-    /// the bottom of a phone. The one in use is lit.
-    fn nav(&mut self, ctx: &egui::Context, now: f64) {
+    /// How much of the left the side bar takes now: nothing when it is put
+    /// away, in full screen, or on a phone (tabs at the bottom instead).
+    fn rail_w(&self, ctx: &egui::Context) -> f32 {
+        let wide = safe_rect(ctx).width() >= WIDE;
+        if wide && !self.full_screen && self.rail_open() { RAIL_W } else { 0.0 }
+    }
+
+    /// Until somebody chooses: there on a computer, put away on a tablet.
+    fn rail_open(&self) -> bool {
+        self.lib.settings.rail_open.unwrap_or(!cfg!(any(target_os = "android", target_os = "ios")))
+    }
+
+    /// Bring the side bar back, or put it away; it stays so the next time.
+    fn show_rail(&mut self, on: bool) {
+        self.lib.settings.rail_open = Some(on);
+        self.dirty = true;
+        self.view_menu = None;
+        self.zoom_menu = None;
+        self.tempo_menu = None;
+    }
+
+    /// The places of the app: a side bar on a wide screen, that can be put away,
+    /// or a row of tabs at the bottom of a phone. The one in use is lit. The side
+    /// bar has a second column with what is done with the open song.
+    fn nav(&mut self, ctx: &egui::Context) {
         let wide = safe_rect(ctx).width() >= WIDE;
         let fill = Frame::default().fill(MENUBAR_BG);
         if wide {
+            if !self.rail_open() {
+                return;
+            }
             egui::SidePanel::left("rail").exact_width(RAIL_W).resizable(false).frame(fill).show_separator_line(false).show(ctx, |ui| {
                 let full = ui.max_rect();
-                let mut items = vec![NavItem::Songs, NavItem::Sets, NavItem::Tracks];
+                let col = full.width() / 2.0;
+                let top = full.top() + MENUBAR_H;
+                let burger = Rect::from_min_size(full.min, vec2(col, MENUBAR_H));
+                if menu_button(ui, burger, "rail_close", tr("Esconder a barra lateral")).clicked() {
+                    self.show_rail(false);
+                }
+                draw_mark(ui.painter(), pos2(full.right() - col / 2.0, burger.center().y + 1.0));
+
+                let mut items = vec![NavItem::Songs, NavItem::Sets, NavItem::Calendar, NavItem::Tracks];
                 if !cfg!(any(target_os = "android", target_os = "ios")) {
                     items.push(NavItem::Studio);
                 }
                 items.extend([NavItem::Link, NavItem::Style, NavItem::More]);
-                let mark = if full.height() > 620.0 { 64.0 } else { 6.0 };
-                if mark > 20.0 {
-                    draw_mark(ui.painter(), pos2(full.center().x, full.top() + 34.0));
-                }
-                let h = ((full.height() - mark - 6.0) / items.len() as f32).min(72.0);
+                let actions = self.song_actions();
+                // both columns in the same steps, so that they line up
+                let most = items.len().max(actions.len() + 2);
+                let h = ((full.bottom() - top - 4.0) / most as f32).min(68.0);
+                let cell = |column: usize, i: usize| Rect::from_min_size(pos2(full.left() + column as f32 * col, top + i as f32 * h), vec2(col, h));
                 for (i, item) in items.into_iter().enumerate() {
-                    let r = Rect::from_min_size(pos2(full.left(), full.top() + mark + i as f32 * h), vec2(full.width(), h));
-                    self.nav_item(ui, r, item, true);
+                    self.nav_item(ui, cell(0, i), item, true);
                 }
+                self.view_button(ui, cell(1, 0), true);
+                self.view_button(ui, cell(1, 1), false);
+                for (i, (icon, panel)) in actions.into_iter().enumerate() {
+                    self.menubar_button(ui, cell(1, i + 2), icon, panel, true);
+                }
+                ui.painter().vline(full.center().x, top + 6.0..=full.bottom() - 6.0, Stroke::new(1.0_f32, MENU_DARK_STROKE));
             });
         } else {
             egui::TopBottomPanel::bottom("tabs").exact_height(TABS_H).frame(fill).show_separator_line(false).show(ctx, |ui| {
                 let full = ui.max_rect();
-                let items = [NavItem::Songs, NavItem::Sets, NavItem::Tracks, NavItem::Style, NavItem::More];
+                let items = [NavItem::Songs, NavItem::Sets, NavItem::Calendar, NavItem::Tracks, NavItem::Style, NavItem::More];
                 let w = full.width() / items.len() as f32;
                 for (i, item) in items.into_iter().enumerate() {
                     let r = Rect::from_min_size(pos2(full.left() + i as f32 * w, full.top()), vec2(w, full.height()));
@@ -1346,11 +1404,52 @@ impl PalcoApp {
                 }
             });
         }
-        let _ = now;
     }
 
+    /// What can be done with the open song, each a panel of its own.
+    fn song_actions(&self) -> Vec<(Icon, Panel)> {
+        let mut actions = vec![];
+        if self.current.is_some() {
+            actions.push((Icon::Edit, Panel::Editor));
+        }
+        actions.extend([(Icon::Annotate, Panel::Annotations), (Icon::Message, Panel::Messages), (Icon::Attach, Panel::Attachments), (Icon::Tag, Panel::Organizer), (Icon::Video, Panel::Video), (Icon::Pedals, Panel::Pedals)]);
+        actions
+    }
+
+    /// How the song is shown (`view`), or the size of its text: a small menu opens from it.
+    fn view_button(&mut self, ui: &mut Ui, r: Rect, view: bool) {
+        let (id, tip) = if view { ("mb_view", tr("Modo de visualização")) } else { ("mb_zoom", tr("Tamanho do texto")) };
+        let resp = ui.interact(r, Id::new(id), Sense::click()).on_hover_text(tip);
+        let icon = if view { self.view_icon() } else { Icon::Zoom };
+        let menu = if view { &mut self.view_menu } else { &mut self.zoom_menu };
+        if *menu == Some(Rect::NOTHING) {
+            *menu = Some(r);
+        }
+        let open = menu.is_some();
+        if self.rail_w(ui.ctx()) > 0.0 {
+            rail_button(ui, r, &resp, icon, if view { tr("Vista") } else { tr("Texto") }, open);
+        } else {
+            header_button(ui, r, &resp, icon, open);
+        }
+        if resp.clicked() {
+            let now = if open { None } else { Some(r) };
+            (self.view_menu, self.zoom_menu) = if view { (now, None) } else { (None, now) };
+            self.panel = None;
+        }
+    }
+
+    /// Where the small menu of a button opens: under it in the top bar, beside
+    /// it in the side bar. `width` is what the menu needs.
+    fn menu_spot(&self, ctx: &egui::Context, btn: Rect, width: f32) -> egui::Pos2 {
+        let screen = safe_rect(ctx);
+        if btn.right() <= screen.left() + self.rail_w(ctx) + 1.0 {
+            return pos2(btn.right() + 4.0, btn.top());
+        }
+        pos2(btn.left().min(screen.right() - width).max(screen.left() + 4.0), btn.bottom() + 2.0)
+    }
     fn nav_item(&mut self, ui: &mut Ui, r: Rect, item: NavItem, rail: bool) {
         let panel = match item {
+            NavItem::Calendar => Some(Panel::Calendar),
             NavItem::Tracks => Some(Panel::Playback),
             NavItem::Link => Some(Panel::Share),
             NavItem::Style => Some(Panel::Style),
@@ -1375,6 +1474,7 @@ impl PalcoApp {
             NavItem::Songs => tr("Músicas"),
             NavItem::Sets if r.width() < 84.0 => tr("Alinh."),
             NavItem::Sets => tr("Alinhamentos"),
+            NavItem::Calendar => tr("Calendário"),
             NavItem::Tracks => tr("Faixas"),
             NavItem::Studio => tr("Estúdio IA"),
             NavItem::Link => tr("Ligar"),
@@ -1427,6 +1527,9 @@ impl PalcoApp {
             }
             _ => {
                 self.panel = if active { None } else { panel };
+                if item == NavItem::Calendar {
+                    self.calendar = calendar::CalState::new(self.shot_mode);
+                }
                 if !rail {
                     self.songs_open = false;
                 }
@@ -1446,27 +1549,31 @@ impl PalcoApp {
     /// Whether the library has its own column beside the song (a wide window)
     /// instead of lying over it.
     fn songs_docked(&self, ctx: &egui::Context) -> bool {
-        self.songs_open && !self.full_screen && safe_rect(ctx).width() >= 1080.0
+        let width = safe_rect(ctx).width();
+        // the song keeps enough room for two columns or one wide one
+        self.songs_open && !self.full_screen && width >= 1080.0 && width - self.rail_w(ctx) - LIBRARY_W >= 540.0
     }
 
     // ------------------------------------------------------------ song header
 
-    /// How the song is shown and what can be done with it, all on the left; the
-    /// time and the battery on the right. Its name is in a bar of its own (see
-    /// `name_bar`). A line under it pulses with the metronome.
+    /// The top bar. On a phone: how the song is shown and what can be done with
+    /// it on the left, the time and the battery on the right, and the song's name
+    /// in a bar of its own (see `name_bar`). On a wide screen those buttons are in
+    /// the side bar and the name shares this one bar, drawn by `name_bar`; this
+    /// is what is left when no song is open.
     fn song_header(&mut self, ctx: &egui::Context, now: f64) {
         let wide = safe_rect(ctx).width() >= WIDE;
+        if wide && self.current_song().is_some() && !self.in_studio() {
+            return;
+        }
         egui::TopBottomPanel::top("menubar").exact_height(MENUBAR_H).frame(Frame::default().fill(MENUBAR_BG)).show_separator_line(false).show(ctx, |ui| {
             let full = ui.max_rect();
-            if let Some((beat, true)) = self.metro_state(now) {
-                let line = Rect::from_min_max(pos2(full.left(), full.bottom() - 4.0), full.max);
-                ui.painter().rect_filled(line, CornerRadius::ZERO, if beat == 0 { APP_COLOR } else { SECONDARY });
+            self.beat_line(ui, full, now);
+            if wide {
+                self.bar_ends(ui, full);
+                return;
             }
-            let mut actions = vec![];
-            if self.current.is_some() {
-                actions.push((Icon::Edit, Panel::Editor));
-            }
-            actions.extend([(Icon::Annotate, Panel::Annotations), (Icon::Message, Panel::Messages), (Icon::Attach, Panel::Attachments), (Icon::Tag, Panel::Organizer), (Icon::Video, Panel::Video), (Icon::Pedals, Panel::Pedals)]);
+            let actions = self.song_actions();
             // the clock has its place in the right corner; the buttons share the rest
             let has_clock = self.lib.settings.show_clock;
             let buttons = actions.len() as f32 + 2.0;
@@ -1476,31 +1583,12 @@ impl PalcoApp {
                 true => tempo::CLOCK_SMALL,
                 false => 0.0,
             };
-            let step = ((space - clock) / buttons).clamp(32.0, if wide { 46.0 } else { 42.0 });
+            let step = ((space - clock) / buttons).clamp(32.0, 42.0);
             let mut lx = full.left() + 6.0;
             // how the song is shown, and the size of its text
-            for which in [Icon::ViewScroll, Icon::Zoom] {
-                let r = Rect::from_min_size(pos2(lx, full.top()), vec2(step, MENUBAR_H));
+            for view in [true, false] {
+                self.view_button(ui, Rect::from_min_size(pos2(lx, full.top()), vec2(step, MENUBAR_H)), view);
                 lx += step;
-                let view = which == Icon::ViewScroll;
-                let (id, tip) = if view { ("mb_view", tr("Modo de visualização")) } else { ("mb_zoom", tr("Tamanho do texto")) };
-                let resp = ui.interact(r, Id::new(id), Sense::click()).on_hover_text(tip);
-                let icon = if view { self.view_icon() } else { Icon::Zoom };
-                let menu = if view { &mut self.view_menu } else { &mut self.zoom_menu };
-                if *menu == Some(Rect::NOTHING) {
-                    *menu = Some(r);
-                }
-                let open = menu.is_some();
-                header_button(ui, r, &resp, icon, open);
-                if resp.clicked() {
-                    *menu = if open { None } else { Some(r) };
-                    if view {
-                        self.zoom_menu = None;
-                    } else {
-                        self.view_menu = None;
-                    }
-                    self.panel = None;
-                }
             }
             let rx = full.right() - 6.0;
             for (icon, panel) in actions {
@@ -1508,7 +1596,7 @@ impl PalcoApp {
                     break;
                 }
                 let r = Rect::from_min_size(pos2(lx, full.top()), vec2(step, MENUBAR_H));
-                self.menubar_button(ui, r, icon, panel);
+                self.menubar_button(ui, r, icon, panel, false);
                 lx += step;
             }
             if has_clock && rx - lx >= tempo::CLOCK_SMALL - 1.0 {
@@ -1517,9 +1605,68 @@ impl PalcoApp {
         });
     }
 
+    fn in_studio(&self) -> bool {
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        return self.studio.open;
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        false
+    }
+
+    /// A line under the top bar that pulses with the metronome.
+    fn beat_line(&self, ui: &Ui, bar: Rect, now: f64) {
+        if let Some((beat, true)) = self.metro_state(now) {
+            let line = Rect::from_min_max(pos2(bar.left(), bar.bottom() - 4.0), bar.max);
+            ui.painter().rect_filled(line, CornerRadius::ZERO, if beat == 0 { APP_COLOR } else { SECONDARY });
+        }
+    }
+
+    /// The two ends of the top bar on a wide screen: with the side bar put away,
+    /// the button that brings it back and one straight to the songs; and the time
+    /// and the battery in the right corner. Returns where the middle starts and ends.
+    fn bar_ends(&mut self, ui: &mut Ui, full: Rect) -> (f32, f32) {
+        let (mut left, mut right) = (full.left() + 16.0, full.right() - 16.0);
+        if self.rail_w(ui.ctx()) == 0.0 {
+            let burger = Rect::from_min_size(pos2(full.left() + 4.0, full.top()), vec2(46.0, full.height()));
+            // a small menu asked for from outside has no button of its own here
+            for menu in [&mut self.view_menu, &mut self.zoom_menu] {
+                if *menu == Some(Rect::NOTHING) {
+                    *menu = Some(burger);
+                }
+            }
+            if menu_button(ui, burger, "rail_show", tr("Mostrar a barra lateral")).clicked() {
+                self.show_rail(true);
+            }
+            let r = burger.translate(vec2(burger.width(), 0.0));
+            let active = self.songs_open && !self.in_studio();
+            let resp = ui.interact(r, Id::new("bar_songs"), Sense::click()).on_hover_text(tr("Músicas"));
+            if active || resp.hovered() {
+                ui.painter().rect_filled(Rect::from_center_size(r.center(), vec2(42.0, 38.0)), CornerRadius::same(5), if active { LIST_SELECTED } else { SEGMENTED_TRACK });
+            }
+            draw_icon(ui.painter(), Icon::Songs, r.center(), if active { APP_COLOR } else { MENUBAR_FG });
+            if resp.clicked() {
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                {
+                    self.studio.open = false;
+                }
+                self.panel = None;
+                self.tempo_menu = None;
+                self.songs_open = !active;
+            }
+            left = r.right() + 12.0;
+        }
+        if self.lib.settings.show_clock {
+            let w = if full.width() >= 640.0 { tempo::CLOCK_WIDE } else { tempo::CLOCK_SMALL };
+            let room = Rect::from_min_max(pos2(full.right() - 6.0 - w, full.top()), pos2(full.right() - 6.0, full.bottom()));
+            self.clock(ui, room);
+            right = room.left() - 12.0;
+        }
+        (left, right)
+    }
     /// The name of the open song and who it is by, in a bar right above the
-    /// page: the page itself is left to the chords and the lyrics.
-    fn name_bar(&mut self, ctx: &egui::Context) {
+    /// page: the page itself is left to the chords and the lyrics. On a wide
+    /// screen this is the only bar at the top.
+    fn name_bar(&mut self, ctx: &egui::Context, now: f64) {
+        let one_bar = !self.full_screen && safe_rect(ctx).width() >= WIDE;
         let Some(song) = self.current_song() else { return };
         let meta = song::parse(&song.text).meta;
         let low = self.s().low_light;
@@ -1532,6 +1679,7 @@ impl PalcoApp {
         // the artist; the two names follow the sizes picked in Style › Text
         let (title_size, artist_size, key_size): (f32, f32, f32) = match (self.full_screen, safe_rect(ctx).width() >= 560.0) {
             (true, _) => (22.0, 15.0, 17.0),
+            _ if one_bar => (27.0, 15.5, 20.0),
             (_, true) => (30.0, 19.0, 21.0),
             _ => (24.0, 16.5, 18.0),
         };
@@ -1546,7 +1694,8 @@ impl PalcoApp {
             (None, true) => None,
         };
         let time = meta.time.map(|(a, b)| format!("{a}/{b}"));
-        let h = ((title_size + artist_size) * 1.2 + if self.full_screen { 8.0 } else { 16.0 }).round();
+        let h = ((title_size + artist_size) * 1.2 + if self.full_screen { 8.0 } else if one_bar { 10.0 } else { 16.0 }).round();
+        let h = if one_bar { h.max(MENUBAR_H) } else { h };
         let bg = if low { BAND_LOW } else { BAND_BG };
         egui::TopBottomPanel::top("song_name").exact_height(h).frame(Frame::default().fill(bg)).show_separator_line(false).show(ctx, |ui| {
             let full = ui.max_rect();
@@ -1557,9 +1706,13 @@ impl PalcoApp {
                 job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(20.0));
                 fonts.fonts(|f| f.layout_job(job))
             };
-            let left = full.left() + 16.0;
-            // full screen keeps its close button in this corner
-            let end = full.right() - if self.full_screen { 64.0 } else { 16.0 };
+            // full screen keeps its close button in the right corner
+            let (left, end) = if one_bar {
+                self.beat_line(ui, full, now);
+                self.bar_ends(ui, full)
+            } else {
+                (full.left() + 16.0, full.right() - if self.full_screen { 64.0 } else { 16.0 })
+            };
             let mid = full.center().y;
             // the key in the right corner, plain: the word small, the note a little larger
             let mut stop = end;
@@ -1652,7 +1805,7 @@ impl PalcoApp {
         let has_sheet = song.as_ref().map(|s| s.files.iter().any(|f| matches!(f.kind, crate::sheet::FileKind::Pdf | crate::sheet::FileKind::Image))).unwrap_or(false);
         let current = self.view_icon();
         let mut choice = None;
-        let area = egui::Area::new(Id::new("view_menu")).order(egui::Order::Foreground).fixed_pos(pos2(btn.left().min(safe_rect(ctx).right() - 360.0).max(safe_rect(ctx).left() + 4.0), btn.bottom() + 2.0)).show(ctx, |ui| {
+        let area = egui::Area::new(Id::new("view_menu")).order(egui::Order::Foreground).fixed_pos(self.menu_spot(ctx, btn, 360.0)).show(ctx, |ui| {
             Frame::default().fill(MENU_DARK_BG).corner_radius(CornerRadius::same(6)).inner_margin(egui::Margin::same(6)).stroke(Stroke::new(1.0_f32, MENU_DARK_STROKE)).show(ui, |ui| {
                 ui.set_width(340.0);
                 ui.label(RichText::new(tr("Modo de visualização")).size(13.0).color(DARK_LABEL));
@@ -1716,7 +1869,7 @@ impl PalcoApp {
         let general = self.lib.settings.font_scale;
         let before = self.current_song().and_then(|s| s.zoom).unwrap_or(general);
         let mut scale = before;
-        let area = egui::Area::new(Id::new("zoom_menu")).order(egui::Order::Foreground).fixed_pos(pos2(btn.left().min(safe_rect(ctx).right() - 320.0).max(safe_rect(ctx).left() + 4.0), btn.bottom() + 2.0)).show(ctx, |ui| {
+        let area = egui::Area::new(Id::new("zoom_menu")).order(egui::Order::Foreground).fixed_pos(self.menu_spot(ctx, btn, 320.0)).show(ctx, |ui| {
             Frame::default().fill(MENU_DARK_BG).corner_radius(CornerRadius::same(6)).inner_margin(egui::Margin::same(10)).stroke(Stroke::new(1.0_f32, MENU_DARK_STROKE)).show(ui, |ui| {
                 ui.set_width(300.0);
                 ui.label(RichText::new(tr("Tamanho do texto")).size(13.0).color(DARK_LABEL));
@@ -1761,13 +1914,27 @@ impl PalcoApp {
         }
     }
 
-    fn menubar_button(&mut self, ui: &mut Ui, r: Rect, icon: Icon, panel: Panel) {
+    fn menubar_button(&mut self, ui: &mut Ui, r: Rect, icon: Icon, panel: Panel, rail: bool) {
         let mut resp = ui.interact(r, Id::new(("mb", icon as u8)), Sense::click());
         if panel == Panel::Editor {
             resp = resp.on_hover_text(tr("Editar música"));
         }
         let active = self.panel == Some(panel);
-        header_button(ui, r, &resp, icon, active);        if resp.clicked() {
+        if rail {
+            let name = match panel {
+                Panel::Editor => tr("Editar"),
+                Panel::Annotations => tr("Anotações"),
+                Panel::Messages => tr("Mensagens"),
+                Panel::Attachments => tr("Anexos"),
+                Panel::Organizer => tr("Etiquetas"),
+                Panel::Video => tr("Projetor"),
+                _ => tr("Pedais"),
+            };
+            rail_button(ui, r, &resp, icon, name, active);
+        } else {
+            header_button(ui, r, &resp, icon, active);
+        }
+        if resp.clicked() {
             if panel == Panel::Editor && !active {
                 // the editor opens with the open song's text
                 let c = self.current;
@@ -1783,10 +1950,10 @@ impl PalcoApp {
 
     // ------------------------------------------------------------ set strip
 
-    /// The strip under the header while a set is played: the set and the place
+    /// The strip at the bottom while a set is played: the set and the place
     /// in it, the sections of the song by name, and the song that comes next.
     fn live_bar(&mut self, ctx: &egui::Context, now: f64) {
-        egui::TopBottomPanel::top("livebar")
+        egui::TopBottomPanel::bottom("livebar")
             .exact_height(LIVEBAR_H)
             .frame(Frame::default().fill(WINDOW_BG))
             .show_separator_line(false)
@@ -2236,8 +2403,8 @@ impl PalcoApp {
         // room for the page number
         let footer = 30.0;
         let area = Rect::from_min_max(pos2(full.left() + margin, full.top() + 8.0), pos2(full.right() - if wide { STRIP_ROOM } else { margin }, full.bottom() - footer));
-        let ncols = crate::pages::column_count(self.s().page_columns, area.width(), area.height());
-        let col_w = ((area.width() - gap * (ncols as f32 - 1.0)) / ncols as f32).min(900.0);
+        let mut ncols = crate::pages::column_count(self.s().page_columns, area.width(), area.height());
+        let mut col_w = ((area.width() - gap * (ncols as f32 - 1.0)) / ncols as f32).min(900.0);
         let col_h = area.height();
         // "Fit to one page": the largest text size (down to 45 %) that needs one page
         let mut mul = 1.0;
@@ -2273,9 +2440,26 @@ impl PalcoApp {
                 }
             };
         }
-        let l = self.layout_song(ui, song, parsed, col_w, mul);
-        let starts: Vec<f32> = l.sections.iter().map(|s| s.1 - 4.0).collect();
-        let cols = crate::pages::columns(&crate::pages::blocks(&starts, l.height), &l.rows, col_h);
+        let lay_out = |app: &Self, w: f32| {
+            let l = app.layout_song(ui, song, parsed, w, mul);
+            let starts: Vec<f32> = l.sections.iter().map(|s| s.1 - 4.0).collect();
+            let cols = crate::pages::columns(&crate::pages::blocks(&starts, l.height), &l.rows, col_h);
+            (l, cols)
+        };
+        let (mut l, mut cols) = lay_out(self, col_w);
+        let mut x0 = area.left() + (area.width() - (col_w * ncols as f32 + gap * (ncols as f32 - 1.0))) / 2.0;
+        // Automatic: a song that needs the second column only because narrow
+        // columns break its lines stays whole in one wide column.
+        if self.s().page_columns == 0 && ncols == 2 && cols.len() == 2 {
+            let w = area.width().min(900.0);
+            let one = lay_out(self, w);
+            if one.1.len() == 1 {
+                (l, cols) = one;
+                ncols = 1;
+                col_w = w;
+                x0 = area.left();
+            }
+        }
         let pages = cols.len().div_ceil(ncols).max(1);
         self.page_count = pages;
         self.page_starts = cols.iter().step_by(ncols).map(|c| c.y0).collect();
@@ -2284,8 +2468,6 @@ impl PalcoApp {
 
         let resp = ui.interact(full, Id::new("page_view"), Sense::click());
         let painter = ui.painter_at(full);
-        let total_w = col_w * ncols as f32 + gap * (ncols as f32 - 1.0);
-        let x0 = area.left() + (area.width() - total_w) / 2.0;
         let low = self.s().low_light;
         let fg = if low { Color32::from_gray(225) } else { Color32::from_gray(30) };
         let inst = self.s().diagram_instrument;
@@ -2776,7 +2958,7 @@ impl PalcoApp {
         let wide = screen.width() >= WIDE;
         let docked = self.songs_docked(ctx);
         let rect = if wide {
-            let left = screen.left() + RAIL_W;
+            let left = screen.left() + self.rail_w(ctx);
             Rect::from_min_max(pos2(left, screen.top()), pos2((left + LIBRARY_W).min(screen.right()), screen.bottom()))
         } else {
             Rect::from_min_max(screen.min, pos2(screen.right(), screen.bottom() - if self.full_screen { 0.0 } else { TABS_H }))
@@ -2809,12 +2991,14 @@ impl PalcoApp {
                 (3, None) => self.lib.sets.iter().filter(|s| s.folder).count(),
                 (2, _) => self.lib.songs.iter().filter(|s| s.favorite).count(),
                 (4, _) => self.lib.groups().artists.len(),
+                (0, _) if self.lib_filter.is_some() => self.filtered_ids(&self.lib_filter, self.sorted_ids()).len(),
                 _ => self.lib.songs.len(),
             };
             let what = match (self.songs_tab, self.set_view) {
                 (1, None) => tr("alinhamentos"),
                 (3, None) => tr("pastas"),
                 (4, _) => tr("artistas"),
+                _ if count == 1 => tr("música"),
                 _ => tr("músicas"),
             };
             let name = ui.painter().with_clip_rect(Rect::from_min_max(hr.min, pos2(hr.right() - 112.0, hr.bottom())));
@@ -2933,9 +3117,26 @@ impl PalcoApp {
         };
         ScrollArea::vertical().id_salt("groups").auto_shrink([false, false]).show(ui, |ui| {
             list_header(ui, tr("Etiquetas"));
-            for (t, n) in &g.tags {
-                if browse_row(ui, t, Some(*n), false).clicked() {
-                    pick = Some(LibFilter::Tag(t.clone()));
+            if !g.tags.is_empty() && split_switch(ui, &mut self.lib.settings.tags_by_band) {
+                self.dirty = true;
+            }
+            if self.lib.settings.tags_by_band {
+                for (band, tags) in &g.band_tags {
+                    band_header(ui, band_name(band));
+                    for (t, n) in tags {
+                        if browse_row(ui, t, Some(*n), false).clicked() {
+                            pick = Some(LibFilter::BandTag(band.clone(), t.clone()));
+                        }
+                    }
+                }
+                if g.untagged > 0 && !g.tags.is_empty() {
+                    ui.add_space(12.0);
+                }
+            } else {
+                for (t, n) in &g.tags {
+                    if browse_row(ui, t, Some(*n), false).clicked() {
+                        pick = Some(LibFilter::Tag(t.clone()));
+                    }
                 }
             }
             if g.untagged > 0 && browse_row(ui, tr("Sem etiquetas"), Some(g.untagged), false).clicked() {
@@ -3001,6 +3202,12 @@ impl PalcoApp {
                 Some(LibFilter::Artist(a)) => m.artist.trim().to_lowercase() == a.to_lowercase(),
                 Some(LibFilter::Key(k)) => m.tone().map(str::trim) == Some(k.as_str()),
                 Some(LibFilter::Tag(t)) => m.tags.iter().any(|x| x.eq_ignore_ascii_case(t)),
+                Some(LibFilter::BandTag(b, t)) => {
+                    m.tags.iter().any(|x| x.to_lowercase() == t.to_lowercase()) && {
+                        let of = self.lib.song_bands(*id);
+                        if b.is_empty() { of.is_empty() } else { of.iter().any(|x| x.to_lowercase() == b.to_lowercase()) }
+                    }
+                }
                 Some(LibFilter::NoTags) => m.tags.is_empty(),
                 Some(LibFilter::Stars(n)) => rating(*id) >= *n,
                 Some(LibFilter::Recent) => recent.contains(id),
@@ -3211,7 +3418,15 @@ impl PalcoApp {
         ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().id_salt(if folders { "folders" } else { "sets" }).auto_shrink([false, false]).show(ui, |ui| {
             let mut any = false;
-            for i in self.lib.set_order(folders) {
+            if !folders && self.lib.sets.iter().any(|s| !s.folder) && split_switch(ui, &mut self.lib.settings.sets_by_band) {
+                self.dirty = true;
+            }
+            let split = !folders && self.lib.settings.sets_by_band;
+            let bands = if split { self.lib.sets_by_band() } else { vec![(String::new(), self.lib.set_order(folders))] };
+            for (band, i) in bands.iter().flat_map(|(b, sets)| sets.iter().enumerate().map(move |(k, i)| ((k == 0).then_some(b), *i))) {
+                if let Some(b) = band.filter(|_| split) {
+                    band_header(ui, band_name(b));
+                }
                 let set = &self.lib.sets[i];
                 any = true;
                 let active = self.active_set == Some(i);
@@ -3223,7 +3438,7 @@ impl PalcoApp {
                 if !set.date.trim().is_empty() {
                     sub += &format!("{} · ", set.date.trim());
                 }
-                if let Some(p) = &set.parent {
+                if let Some(p) = set.parent.as_ref().filter(|_| !split) {
                     sub += &format!("{p} · ");
                 }
                 sub += &crate::tf!("{} músicas", set.songs.len());
@@ -3267,16 +3482,29 @@ impl PalcoApp {
             let more = if notes.chars().count() > 40 { "…" } else { "" };
             head = [date, format!("{short}{more}")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
         }
+        // the band of a set is one of the folders
+        let folders: Vec<String> = if folder { Vec::new() } else { self.lib.set_order(true).into_iter().map(|i| self.lib.sets[i].name.clone()).collect() };
         egui::CollapsingHeader::new(RichText::new(head).size(13.0)).id_salt(("set_extras", si)).default_open(false).show(ui, |ui| {
             let set = &mut self.lib.sets[si];
             let mut changed = ui.checkbox(&mut set.pinned, tr("Fixar no topo da lista")).changed();
+            if !folders.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.label(tr("Banda"));
+                    let now = set.parent.clone().unwrap_or_else(|| tr("Nenhuma").into());
+                    egui::ComboBox::from_id_salt(("set_band", si)).width(220.0).selected_text(now).show_ui(ui, |ui| {
+                        changed |= ui.selectable_value(&mut set.parent, None, tr("Nenhuma")).changed();
+                        for f in &folders {
+                            changed |= ui.selectable_value(&mut set.parent, Some(f.clone()), f).changed();
+                        }
+                    });
+                });
+            }
             if !folder {
                 ui.horizontal(|ui| {
                     ui.label(tr("Data"));
                     changed |= ui.add(crate::theme::field(&mut set.date).hint_text(tr("AAAA-MM-DD")).desired_width(110.0)).changed();
                     if ui.button(tr("Hoje")).clicked() {
-                        let (y, m, d, _, _) = library::civil(library::unix_now());
-                        set.date = format!("{y:04}-{m:02}-{d:02}");
+                        set.date = crate::gigs::iso(chrono::Local::now().date_naive());
                         changed = true;
                     }
                     if !set.date.is_empty() && ui.button("×").clicked() {
@@ -3847,6 +4075,8 @@ impl PalcoApp {
             self.zoom_menu = None;
         } else if self.manual_back() {
             // one step back inside the manual
+        } else if self.calendar_back(now) {
+            // from an event to the month
         } else if let Some(panel) = self.panel {
             if panel == Panel::Editor {
                 self.save_editor(now);
@@ -3910,7 +4140,7 @@ impl PalcoApp {
             }
         }
         if ctx.wants_keyboard_input() || self.panel.is_some() {
-            if ctx.input(|i| i.key_pressed(Key::Escape)) && !self.manual_back() {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) && !self.manual_back() && !self.calendar_back(now) {
                 self.panel = None;
             }
             return;
@@ -4129,7 +4359,7 @@ impl eframe::App for PalcoApp {
             }
         }
         if !self.full_screen {
-            self.nav(ctx, now);
+            self.nav(ctx);
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             let studio = self.studio.open;
             #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -4184,7 +4414,7 @@ impl eframe::App for PalcoApp {
         self.poll_files(ctx, now);
         self.conn_tick(ctx, now);
         self.present_tick(ctx);
-        self.name_bar(ctx);
+        self.name_bar(ctx, now);
         self.tempo_menu_popup(ctx, now);
         self.next_line(ctx, now);
         self.viewer(ctx, now);

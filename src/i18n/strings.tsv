@@ -60,6 +60,7 @@ alinhamentos	sets	setlists	repertorios
 pastas	folders	dossiers	carpetas
 artistas	artists	artistes	artistas
 músicas	songs	chansons	canciones
+música	song	chanson	canción
 Nova música	New song	Nouvelle chanson	Nueva canción
 Todas	All	Toutes	Todas
 Favor.	Favs	Favor.	Favor.
@@ -1116,3 +1117,60 @@ Nenhum pedal conhecido foi detetado: escolha o seu aqui, ou um com o mesmo núme
 Por configurar	Not set up	À configurer	Sin configurar
 à espera…	waiting…	en attente…	esperando…
 Música criada, mas a gravação não ficou guardada: {e}	Song created, but the recording wasn't saved: {e}	Morceau créé, mais l'enregistrement n'a pas été gardé : {e}	Canción creada, pero la grabación no se guardó: {e}
+Calendário	Calendar	Calendrier	Calendario
+{w}, {d} de {m}	{w}, {d} {m}	{w} {d} {m}	{w}, {d} de {m}
++ Marcar neste dia	+ Add to this day	+ Ajouter à ce jour	+ Añadir a este día
++ Novo alinhamento	+ New set	+ Nouvelle setlist	+ Nuevo repertorio
+1 música	1 song	1 morceau	1 canción
+A seguir	Coming up	À venir	Próximos
+Apagar este evento? O alinhamento e as músicas ficam guardados.	Delete this event? The set and the songs are kept.	Supprimer cet événement ? La setlist et les morceaux sont conservés.	¿Borrar este evento? El repertorio y las canciones se conservan.
+Apagar evento	Delete event	Supprimer l'événement	Borrar evento
+Concerto	Concert	Concert	Concierto
+Ensaio	Rehearsal	Répétition	Ensayo
+Festival	Festival	Festival	Festival
+Festa	Party	Fête	Fiesta
+Igreja	Church	Église	Iglesia
+Aula	Lesson	Cours	Clase
+Gravação	Recording	Enregistrement	Grabación
+Outro	Other	Autre	Otro
+Dia	Day	Jour	Día
+Hora	Time	Heure	Hora
+Local	Place	Lieu	Lugar
+Nome	Name	Nom	Nombre
+Nenhum	None	Aucun	Ninguno
+Manter	Keep	Garder	Conservar
+Novo evento	New event	Nouvel événement	Nuevo evento
+Editar evento	Edit event	Modifier l'événement	Editar evento
+Escolher alinhamento	Choose a set	Choisir une setlist	Elegir repertorio
+Novo alinhamento	New set	Nouvelle setlist	Nuevo repertorio
+Guardar e escolher músicas	Save and choose songs	Enregistrer et choisir les morceaux	Guardar y elegir canciones
+Escreva a hora assim: 21:30	Write the time like this: 21:30	Écrivez l'heure ainsi : 21:30	Escribe la hora así: 21:30
+Evento apagado	Event deleted	Événement supprimé	Evento borrado
+Guardado no calendário	Saved in the calendar	Enregistré dans le calendrier	Guardado en el calendario
+Nada marcado neste dia.	Nothing on this day.	Rien de prévu ce jour-là.	Nada previsto este día.
+Janeiro	January	Janvier	Enero
+Fevereiro	February	Février	Febrero
+Março	March	Mars	Marzo
+Abril	April	Avril	Abril
+Maio	May	Mai	Mayo
+Junho	June	Juin	Junio
+Julho	July	Juillet	Julio
+Agosto	August	Août	Agosto
+Setembro	September	Septembre	Septiembre
+Outubro	October	Octobre	Octubre
+Novembro	November	Novembre	Noviembre
+Dezembro	December	Décembre	Diciembre
+Segunda-feira	Monday	Lundi	Lunes
+Terça-feira	Tuesday	Mardi	Martes
+Quarta-feira	Wednesday	Mercredi	Miércoles
+Quinta-feira	Thursday	Jeudi	Jueves
+Sexta-feira	Friday	Vendredi	Viernes
+Sábado	Saturday	Samedi	Sábado
+Domingo	Sunday	Dimanche	Domingo
+Vista	View	Vue	Vista
+Mostrar a barra lateral	Show the side bar	Afficher la barre latérale	Mostrar la barra lateral
+Esconder a barra lateral	Hide the side bar	Masquer la barre latérale	Ocultar la barra lateral
+Separar por banda	Split by band	Séparer par groupe	Separar por banda
+Sem banda	No band	Sans groupe	Sin banda
+Banda	Band	Groupe	Banda
+Outras bandas:	Other bands:	Autres groupes :	Otras bandas:

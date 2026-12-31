@@ -1177,7 +1177,7 @@ pub struct AboveUnit {
 
 /// Would the "chords above" view read this line as words under a chord line?
 fn takes_chords(l: &str) -> bool {
-    !l.trim().is_empty() && !is_editor_chord_line(l) && !is_section_label(l) && !l.contains('[') && !is_tab_line(l)
+    !l.trim().is_empty() && !is_editor_chord_line(l) && !is_section_label(l) && !l.contains('[') && !l.trim_start().starts_with('{') && !is_tab_line(l)
 }
 
 /// The song text with each line's [chords] moved to a line of their own
@@ -1215,6 +1215,9 @@ pub fn above_units(text: &str) -> Vec<AboveUnit> {
             out.push(one(if takes_chords(next) || !is_editor_chord_line(&bare) { l.to_string() } else { bare }));
             continue;
         }
+        // chords all before the first word, as in "[C] [F] [G] (Africa)"
+        let last = at.last().map_or(0, |c| c.0);
+        let run = at.len() > 1 && words.chars().take(last).all(char::is_whitespace);
         let mut chords = String::new();
         for (i, c) in at {
             let n = chords.chars().count();
@@ -1226,6 +1229,12 @@ pub fn above_units(text: &str) -> Vec<AboveUnit> {
         if !is_editor_chord_line(&chords) || !takes_chords(&words) {
             // chords the view would not read back as chords, or words that
             // look like chords: the line stays as it is
+            out.push(one(l.to_string()));
+            continue;
+        }
+        if run && back_units(&[&chords, &words])[0].inline != l.trim_end() {
+            // a run of chords with no room for them before the words: above,
+            // they would land on letters of words they do not belong to
             out.push(one(l.to_string()));
             continue;
         }
@@ -1278,6 +1287,28 @@ fn back_units(lines: &[&str]) -> Vec<AboveUnit> {
         }
         let next = lines.get(i + 1).copied().unwrap_or("");
         if takes_chords(next) {
+            // "(Am F)": the brackets are not part of the chords
+            let toks: Vec<(usize, String)> = toks.into_iter().flat_map(|(at, w)| {
+                if w.len() < 2 || is_repeat_word(&w) {
+                    return vec![(at, w)];
+                }
+                let open = w.starts_with('(');
+                let rest = &w[open as usize..];
+                // "F#m7(11)" keeps the brackets of its own
+                let close = rest.ends_with(')') && rest.matches(')').count() > rest.matches('(').count();
+                let bare = &rest[..rest.len() - close as usize];
+                let mut v = Vec::new();
+                if open {
+                    v.push((at, "(".to_string()));
+                }
+                if !bare.is_empty() {
+                    v.push((at + open as usize, bare.to_string()));
+                }
+                if close {
+                    v.push((at + open as usize + bare.chars().count(), ")".to_string()));
+                }
+                v
+            }).collect();
             let mut lyric: Vec<char> = next.chars().collect();
             let last = toks.last().map(|c| c.0).unwrap_or(0);
             while lyric.len() < last {
@@ -1866,6 +1897,30 @@ mod tests {
         assert_eq!(inline_text(&units), song);
     }
 
+    /// A run of chords with a remark after it is not spread over the remark
+    /// when its line is edited.
+    #[test]
+    fn editor_chord_run_before_words() {
+        let song = "Title\nArtist\n\n[C#m] [F#] [B] [E] [(] [D#] [E] [)] [|] [G#m] [E] (Africa)\nplain";
+        let mut units = above_units(song);
+        let base = above_text(&units);
+        let n = base.split('\n').count();
+        for k in 0..n {
+            let mut e: Vec<String> = base.split('\n').map(String::from).collect();
+            e[k].push('z');
+            edit_above_units(&mut units, &e.join("\n"));
+            edit_above_units(&mut units, &base);
+        }
+        assert_eq!(inline_text(&units), song);
+        // the brackets around chords are not part of them, and the end of a
+        // tab does not take chords
+        assert_eq!(chords_above_to_inline("(Am  F)\nla la la"), "[(]l[Am]a la[F] [)]la");
+        assert_eq!(chords_above_to_inline("F#m7(11)\nla"), "[F#m7(11)]la");
+        assert_eq!(chords_above_to_inline("Em7\n{eot}"), "[Em7]\n{eot}");
+        // with room for the chords they still go above
+        assert_eq!(inline_to_chords_above("[C]   [G]Hello"), "C  G\n   Hello");
+    }
+
     /// Every song of a library: the view and back gives the same text.
     /// PALCO_LIBRARY=library.json
     #[test]
@@ -1873,7 +1928,7 @@ mod tests {
     fn editor_chords_above_library() {
         let path = std::env::var("PALCO_LIBRARY").expect("PALCO_LIBRARY");
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let (mut n, mut bad, mut lines) = (0, 0, 0);
+        let (mut n, mut bad, mut lines, mut moved) = (0, 0, 0, 0);
         for s in v["songs"].as_array().unwrap() {
             let t = s["text"].as_str().unwrap_or("");
             n += 1;
@@ -1897,9 +1952,21 @@ mod tests {
                 edit_above_units(&mut u, &e.join("\n"));
                 edit_above_units(&mut u, &base);
             }
-            assert_eq!(inline_text(&u), t, "song {n}");
+            // nothing may get lost: the same letters and chords. (A chord
+            // line over words goes into the words: those are shown.)
+            let after = inline_text(&u);
+            let all = |t: &str| {
+                let mut c: Vec<char> = t.chars().filter(|c| !c.is_whitespace() && !"[]".contains(*c)).collect();
+                c.sort_unstable();
+                c
+            };
+            assert_eq!(all(&after), all(t), "song {n}");
+            if after != t {
+                moved += 1;
+            }
         }
         println!("{n} songs, {lines} lines, {bad} read back differently when read whole");
+        println!("{moved} songs written differently after an edit on every line");
     }
 
     #[test]

@@ -49,6 +49,10 @@ pub struct WireSet {
 pub struct WireLib {
     pub songs: Vec<WireSong>,
     pub sets: Vec<WireSet>,
+    /// The calendar. Missing when the other device has a version without one:
+    /// then nothing of it was deleted there.
+    #[serde(default)]
+    pub gigs: Option<Vec<crate::gigs::Gig>>,
 }
 
 /// Fingerprints after the last sync with one device.
@@ -56,6 +60,8 @@ pub struct WireLib {
 pub struct Base {
     pub songs: BTreeMap<String, u64>,
     pub sets: BTreeMap<String, u64>,
+    #[serde(default)]
+    pub gigs: BTreeMap<String, u64>,
 }
 
 /// Both separators count: a library written on Windows is read on Android,
@@ -119,6 +125,7 @@ pub fn to_wire(lib: &Library) -> WireLib {
                 keys: s.keys.iter().filter_map(|(id, k)| uid_of.get(id).map(|u| (u.clone(), *k))).collect(),
             })
             .collect(),
+        gigs: Some(lib.gigs.clone()),
     }
 }
 
@@ -244,8 +251,38 @@ pub fn merge(mine: &WireLib, theirs: &WireLib, base: &Base) -> (WireLib, Base, S
             out.sets.push(s);
         }
     }
-    let base = Base { songs: out.songs.iter().map(|s| (s.song.uid.clone(), song_print(s))).collect(), sets: out.sets.iter().map(|s| (set_key(&s.set), set_print(s))).collect() };
+    let (gigs, prints) = merge_gigs(mine, &theirs, base);
+    out.gigs = gigs;
+    let base = Base { gigs: prints, songs: out.songs.iter().map(|s| (s.song.uid.clone(), song_print(s))).collect(), sets: out.sets.iter().map(|s| (set_key(&s.set), set_print(s))).collect() };
     (out, base, sum)
+}
+
+/// The calendar of both, the same way as the sets.
+fn merge_gigs(mine: &WireLib, theirs: &WireLib, base: &Base) -> (Option<Vec<crate::gigs::Gig>>, BTreeMap<String, u64>) {
+    let (my, th) = match (&mine.gigs, &theirs.gigs) {
+        (Some(m), Some(t)) => (m, t),
+        // one of them has no calendar: it stays as it was
+        (m, t) => return (m.clone().or_else(|| t.clone()), base.gigs.clone()),
+    };
+    let mut out = Vec::new();
+    for m in my {
+        let (was, hm) = (base.gigs.get(&m.uid).copied(), fingerprint(m));
+        match th.iter().find(|t| t.uid == m.uid) {
+            // changed only there
+            Some(t) if was == Some(hm) => out.push(t.clone()),
+            Some(_) => out.push(m.clone()),
+            // deleted there, and not changed here since
+            None if was == Some(hm) => {}
+            None => out.push(m.clone()),
+        }
+    }
+    for t in th.iter().filter(|t| !my.iter().any(|m| m.uid == t.uid)) {
+        if base.gigs.get(&t.uid).copied() != Some(fingerprint(t)) {
+            out.push(t.clone());
+        }
+    }
+    let prints = out.iter().map(|g| (g.uid.clone(), fingerprint(g))).collect();
+    (Some(out), prints)
 }
 
 /// Make `lib` hold exactly the merged songs and sets. Songs it already has
@@ -294,6 +331,9 @@ pub fn apply(lib: &mut Library, merged: &WireLib, files_dir: &std::path::Path) {
             s
         })
         .collect();
+    if let Some(g) = &merged.gigs {
+        lib.gigs = g.clone();
+    }
 }
 
 /// The attached files this device really has, by name.
@@ -467,6 +507,40 @@ mod tests {
         let mut v: Vec<String> = l.songs.iter().map(|s| s.text.clone()).collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn the_calendar_goes_both_ways() {
+        use crate::gigs::Gig;
+        let gig = |t: &str| Gig { title: t.into(), date: "2027-01-09".into(), ..Default::default() };
+        let names = |l: &Library| {
+            let mut v: Vec<String> = l.gigs.iter().map(|g| g.title.clone()).collect();
+            v.sort();
+            v
+        };
+        let (mut pc, mut tab, mut base) = (lib_with(&["A"]), lib_with(&["A"]), Base::default());
+        let a = pc.put_gig(gig("Festa"));
+        tab.put_gig(gig("Ensaio"));
+        sync(&mut pc, &mut tab, &mut base);
+        assert_eq!((names(&pc), names(&tab)), (vec!["Ensaio".to_string(), "Festa".into()], vec!["Ensaio".to_string(), "Festa".into()]));
+        // changed on the tablet, the other deleted on the computer
+        tab.gigs.iter_mut().find(|g| g.uid == a).unwrap().title = "Festa grande".into();
+        pc.gigs.retain(|g| g.title != "Ensaio");
+        sync(&mut pc, &mut tab, &mut base);
+        assert_eq!((names(&pc), names(&tab)), (vec!["Festa grande".to_string()], vec!["Festa grande".to_string()]));
+        // a tablet with an older version says nothing of the calendar
+        let mut old = serde_json::to_value(to_wire(&tab)).unwrap();
+        old.as_object_mut().unwrap().remove("gigs");
+        let old: WireLib = serde_json::from_value(old).unwrap();
+        let (m, b, _) = merge(&to_wire(&pc), &old, &base);
+        apply(&mut pc, &m, std::path::Path::new("/pc"));
+        assert_eq!(names(&pc), ["Festa grande"]);
+        assert_eq!(b.gigs, base.gigs);
+        // changed on both: the computer's stays
+        pc.gigs[0].title = "PC".into();
+        tab.gigs[0].title = "Tablet".into();
+        sync(&mut pc, &mut tab, &mut base);
+        assert_eq!((names(&pc), names(&tab)), (vec!["PC".to_string()], vec!["PC".to_string()]));
     }
 
     #[test]

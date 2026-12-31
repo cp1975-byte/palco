@@ -68,7 +68,7 @@ pub fn section_color() -> Color32 {
 }
 
 /// The left rail, on wide screens.
-pub const RAIL_W: f32 = 88.0;
+pub const RAIL_W: f32 = 168.0;
 /// The tabs at the bottom, on phones.
 pub const TABS_H: f32 = 60.0;
 pub const MODAL_W: f32 = 540.0;

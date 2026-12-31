@@ -1,9 +1,10 @@
 # inicio Getting started
 The essentials in two minutes: where everything is.
 ## The main buttons
-On a tablet held sideways and on the computer they are on the left; on a phone they are at the bottom.
+On a tablet held sideways and on the computer they are in a bar on the left, which the button with three lines hides and brings back; on a phone they are at the bottom.
 - [Músicas]: the library, with all your songs.
 - [Alinhamentos]: the lists you play from, and the folders.
+- [Calendário]: your concerts and rehearsals by day, each with its set.
 - [Faixas]: metronome, automatic scrolling, backing tracks, pad and drums.
 - [Estúdio IA]: computer only; makes a song from a recording.
 - [Ligar]: share and print the song. On a phone it is in the round button, in the corner of the song.
@@ -25,11 +26,11 @@ Type in [Pesquisar músicas]: it looks in the title, the artist and the rest of 
 ## Filters
 - [Todas] and [Favoritas].
 - [Pastas]: for example one for each band.
-- [Grupos]: by tag, stars, artist or key.
+- [Grupos]: by tag, stars, artist or key. With [Separar por banda], each band has its own tags: the band is the folder the song is in or, without a folder, the artist.
 - [Tocadas há pouco]: to go back to what you played.
 - [Música ao calhas]: opens any song.
 ## Favourites, stars and tags
-In [Organizador], the tag icon in the top bar, you mark the open song as a favourite, give it one to five stars and add tags (for example Worship, Wedding, Slow). It also shows your favourites and the songs in the same key.
+In [Organizador], the tag icon, you mark the open song as a favourite, give it one to five stars and add tags (for example Worship, Wedding, Slow). It also shows your favourites and the songs in the same key.
 ## Make a set from what is on screen
 After filtering, tap [+ Alinhamento com estas].
 ## Tidy everything at once
@@ -76,9 +77,10 @@ The arrows in the editor undo and redo. On the computer, Ctrl+Z and Ctrl+Y too. 
 
 # tocar Playing: the song screen
 What is around the song and how to view it.
-## The top bar
-- On the left, in this order: view mode, text size, edit, annotations, messages, attachments, organizer (favourite, stars and tags), projector and pedals.
-- On the right, the time and the battery.
+## The top bar and the side bar
+- Tablet held sideways and computer: the top has only the name of the song, the tempo, the key, the time and the battery. The buttons for the song are in the second column of the side bar.
+- The button with three lines hides the side bar, so that the song takes the whole screen, and brings it back. While it is hidden, the note next to it opens your songs right away. The app remembers what you chose.
+- Tablet held upright and phone: the same buttons are at the top left, with the time and the battery on the right. In order: view mode, text size, edit, annotations, messages, attachments, organizer (favourite, stars and tags), projector and pedals.
 ## The tools in the round button
 [Ferramentas para tocar] is the round button in the bottom right corner. One tap opens it; another tap closes it.
 - Metronome: turns on and off, with the BPM in view.
@@ -86,7 +88,7 @@ What is around the song and how to view it.
 - Backing tracks and sharing.
 - When closed, it still blinks with the metronome and shows how much scrolling is left.
 ## The bar of parts
-It shows under the top bar while you use a set, or always, with [Barra de baixo (secções e posição)] turned on in [Mais] › [Definições].
+It shows at the bottom while you use a set, or always, with [Barra de baixo (secções e posição)] turned on in [Mais] › [Definições].
 - It shows which song of the set you are on and which one is next.
 - Tap the name of a part (verse, chorus…) to jump to it. With the projector on, that part goes to the projector too.
 ## The name, the BPM and the key
@@ -135,6 +137,8 @@ The lists for the gig, the service or the rehearsal.
 A folder gathers the songs of a band or a theme. A set is the list for one day, in the order you play it. A song can be in several.
 ## Create
 Type the name in [Nome do novo alinhamento] and tap [Criar]. Then, with [+ Adicionar músicas], tap the songs in the order you want. You can pick them from the library or from a single folder.
+## Sets by band
+In [Alinhamentos], turn on [Separar por banda] to see each band's sets together. In [Data, notas e partilha] you choose the set's [Banda]; if you don't, it is the band all its songs belong to.
 ## Sort
 Drag by the lines on the right. In [Ordenar…] there are title, artist, key and shuffle, and you can undo.
 ## Play
@@ -145,6 +149,10 @@ On each song of the set, [Tom neste alinhamento] changes the key without touchin
 [+ Por arranjar] keeps the place with just the name, so you can sort it out later.
 ## Notes and sharing
 In [Notas e partilha] you set the date and notes, pin the set to the top, copy the list, save it as text, duplicate it or use [Enviar pacote (com as músicas)], a file that another Palco opens with everything inside.
+## Adding to the calendar
+Open [Calendário], tap the day and then [+ Marcar neste dia]. Choose the tag (concert, rehearsal, party…), the time, the place and the set; [Novo alinhamento] makes the list for that day right away.
+## Playing from the calendar
+Tap a day to see what is on and its songs in order, with their keys. Tap [Tocar] to start from the top, or a song to start there. To change or delete an event, tap its name.
 
 # faixas Metronome, scrolling and tracks
 All of it in [Faixas].
@@ -165,7 +173,7 @@ They follow the tempo and the time signature of the song. [Virada] plays a fill 
 # partituras Sheet music, notes and drawings
 Add files to the song and write on top of it.
 ## Attachments
-In [Mais] › [Esta música] › [Ficheiros da música], or with the clip icon in the top bar, add the sheet music (PDF or image), the audio and links to YouTube or other sites.
+In [Mais] › [Esta música] › [Ficheiros da música], or with the clip icon, add the sheet music (PDF or image), the audio and links to YouTube or other sites.
 ## Bookmarks and repeats
 - [Marcar esta página] lets you jump to it later.
 - [Ligar dois sítios (repetições)]: tap the repeat sign and then where it goes. It leaves a circle that jumps with one tap.
@@ -202,7 +210,7 @@ Several devices playing together.
 ## Connect the band
 Everyone on the same WiFi network. One device chooses [Ser o líder (os outros seguem este)] and the others [Seguir um líder]. They all see the same song and the same page. With the option turned on, they also receive the songs they are missing.
 ## Messages
-In [Mensagens], the balloon icon in the top bar, type a notice or use one of the quick ones, such as “Repeat the chorus”. It shows large over the song; if this device is the leader, it shows on the whole band.
+In [Mensagens], the balloon icon, type a notice or use one of the quick ones, such as “Repeat the chorus”. It shows large over the song; if this device is the leader, it shows on the whole band.
 ## Projector
 [Ligar o projetor] shows only the lyrics on a television or another screen: open the address you are given on that device. You can black out the screen, show only the title and choose how many lines appear at a time.
 ## (pc) Projection window

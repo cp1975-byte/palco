@@ -528,6 +528,12 @@ pub fn merge_libraries(into: &mut Library, other: &Library, files_dir: &std::pat
         into.sets.push(c);
         n += 1;
     }
+    for g in &other.gigs {
+        if !into.gigs.iter().any(|m| m.uid == g.uid || (&m.title, &m.date, &m.time) == (&g.title, &g.date, &g.time)) {
+            into.gigs.push(g.clone());
+            n += 1;
+        }
+    }
     n
 }
 

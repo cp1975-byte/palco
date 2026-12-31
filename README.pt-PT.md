@@ -25,6 +25,16 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.10.0
+
+- **Calendário**: atuações, ensaios e outras datas, cada tipo com o seu ícone, com a hora, o local, notas e o alinhamento a tocar ligado à data. Tem o seu próprio botão na barra de baixo.
+- **Etiquetas por banda**: as etiquetas de cada banda aparecem separadas. Os alinhamentos também se podem separar: ligue "Separar por banda" e escolha a banda de cada alinhamento.
+- **Tablet na horizontal**: os botões estão agora numa barra lateral que se pode esconder, para caber mais música no ecrã.
+- **Uma só barra em baixo**: o alinhamento que está a tocar e a próxima música ficam junto dos outros botões.
+- **Mais**: os ícones e as secções de cima ficam fixos enquanto o resto desliza.
+- **Número de músicas**: com um filtro ligado, conta só as músicas mostradas.
+- **Editor de acordes**: editar uma linha de acordes que acaba com um comentário já não põe os acordes em cima do comentário.
+
 ### 0.9.0
 
 - **Um manual dentro da app**: 18 capítulos explicam, passo a passo, tudo o que o Palco faz. É proposto na primeira vez que a app abre, logo a seguir à língua, e fica em Mais ▸ Definições ▸ Manual, com pesquisa. Em português, inglês, francês e espanhol.

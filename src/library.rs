@@ -48,9 +48,22 @@ pub struct Groups {
     pub artists: Vec<(String, usize)>,
     pub keys: Vec<(String, usize)>,
     pub tags: Vec<(String, usize)>,
+    /// the tags of each band; the last one may be "", for songs of no band
+    pub band_tags: Vec<(String, Vec<(String, usize)>)>,
     pub untagged: usize,
     /// songs with at least n stars, n = 1..=5 (index 0 unused)
     pub stars: [usize; 6],
+}
+
+/// A song's bands, from the folders it is in or else its artist.
+fn bands_of(folders: Option<&Vec<String>>, artist: &str) -> Vec<String> {
+    match folders {
+        Some(f) if !f.is_empty() => f.clone(),
+        _ => {
+            let a = artist.trim();
+            if a.is_empty() || a == PLACEHOLDER_ARTIST { Vec::new() } else { vec![a.to_string()] }
+        }
+    }
 }
 
 /// How "Ordenar" reorders a set or folder.
@@ -209,6 +222,12 @@ pub struct Settings {
     // for everyone since 0.8 (a new name: older libraries carry the old "off")
     #[serde(rename = "show_clock_top")]
     pub show_clock: bool,
+    /// The side bar of a wide screen, shown or put away; None until somebody chooses
+    pub rail_open: Option<bool>,
+    /// "Grupos": the tags of each band under its name, instead of one list
+    pub tags_by_band: bool,
+    /// "Alinhamentos": the sets of each band under its name
+    pub sets_by_band: bool,
     // OpenSong "Stage Mode": one section at a time, as large as fits, in a box
     pub stage_mode: bool,
     // interface language: 0 English (default), 1 Portuguese, 2 French, 3 Spanish (crate::i18n::LANGUAGES)
@@ -309,6 +328,9 @@ impl Default for Settings {
             show_mode: 0,
             section_colors: false,
             show_clock: true,
+            rail_open: None,
+            tags_by_band: true,
+            sets_by_band: false,
             stage_mode: false,
             language: 0,
             language_chosen: false,
@@ -359,6 +381,8 @@ pub enum Loaded {
 pub struct Library {
     pub songs: Vec<Song>,
     pub sets: Vec<SongSet>,
+    /// The calendar of concerts and rehearsals.
+    pub gigs: Vec<crate::gigs::Gig>,
     pub settings: Settings,
     pub next_id: u64,
     pub last_song: Option<u64>,
@@ -471,6 +495,10 @@ impl Library {
                     s.parent = Some(name.clone());
                 }
             }
+        } else {
+            for g in self.gigs.iter_mut().filter(|g| g.set.as_deref() == Some(old.as_str())) {
+                g.set = Some(name.clone());
+            }
         }
     }
 
@@ -485,6 +513,10 @@ impl Library {
                 if s.parent.as_deref() == Some(set.name.as_str()) {
                     s.parent = None;
                 }
+            }
+        } else {
+            for g in self.gigs.iter_mut().filter(|g| g.set.as_deref() == Some(set.name.as_str())) {
+                g.set = None;
             }
         }
     }
@@ -565,9 +597,25 @@ impl Library {
         let mut artists: std::collections::BTreeMap<String, (String, usize)> = Default::default();
         let mut keys: std::collections::BTreeMap<String, usize> = Default::default();
         let mut tags: std::collections::BTreeMap<String, (String, usize)> = Default::default();
+        // the band's name in small letters -> its name and its tags; "" last
+        type Band = (String, std::collections::BTreeMap<String, (String, usize)>);
+        let mut bands: std::collections::BTreeMap<(bool, String), Band> = Default::default();
+        let folders = self.folders_of_songs();
         let mut g = Groups::default();
         for s in &self.songs {
             let m = song::parse(&s.text).meta;
+            if !m.tags.is_empty() {
+                let mut of = bands_of(folders.get(&s.id), &m.artist);
+                if of.is_empty() {
+                    of.push(String::new());
+                }
+                for b in of {
+                    let band = bands.entry((b.is_empty(), b.to_lowercase())).or_insert_with(|| (b, Default::default()));
+                    for t in &m.tags {
+                        band.1.entry(t.to_lowercase()).or_insert_with(|| (t.clone(), 0)).1 += 1;
+                    }
+                }
+            }
             let a = m.artist.trim();
             if !a.is_empty() && a != PLACEHOLDER_ARTIST {
                 artists.entry(a.to_lowercase()).or_insert_with(|| (a.to_string(), 0)).1 += 1;
@@ -590,7 +638,61 @@ impl Library {
         g.artists = artists.into_values().collect();
         g.keys = keys.into_iter().collect();
         g.tags = tags.into_values().collect();
+        g.band_tags = bands.into_values().map(|(name, tags)| (name, tags.into_values().collect())).collect();
         g
+    }
+
+    /// The folders each song is in, by the song's id.
+    fn folders_of_songs(&self) -> std::collections::HashMap<u64, Vec<String>> {
+        let mut map: std::collections::HashMap<u64, Vec<String>> = Default::default();
+        for f in self.sets.iter().filter(|s| s.folder) {
+            for id in &f.songs {
+                let v = map.entry(*id).or_default();
+                if !v.contains(&f.name) {
+                    v.push(f.name.clone());
+                }
+            }
+        }
+        map
+    }
+
+    /// The bands of a song: the folders it is in or, when it is in none, its artist.
+    pub fn song_bands(&self, id: u64) -> Vec<String> {
+        let folders: Vec<String> = self.sets.iter().filter(|s| s.folder && s.songs.contains(&id)).map(|s| s.name.clone()).collect();
+        let artist = if folders.is_empty() { self.song(id).map(|s| song::parse(&s.text).meta.artist).unwrap_or_default() } else { String::new() };
+        bands_of(Some(&folders), &artist)
+    }
+
+    /// Sets in display order, band by band: the band chosen for the set or,
+    /// without one, the band all its songs share. Sets of no band ("") go last.
+    pub fn sets_by_band(&self) -> Vec<(String, Vec<usize>)> {
+        let folders = self.folders_of_songs();
+        let mut bands: std::collections::BTreeMap<(bool, String), (String, Vec<usize>)> = Default::default();
+        for i in self.set_order(false) {
+            let set = &self.sets[i];
+            let band = match &set.parent {
+                Some(p) => p.clone(),
+                None => {
+                    let mut shared: Option<Vec<String>> = None;
+                    for s in set.songs.iter().filter_map(|id| self.song(*id)) {
+                        let of = match folders.get(&s.id) {
+                            Some(f) => bands_of(Some(f), ""),
+                            None => bands_of(None, &song::parse(&s.text).meta.artist),
+                        };
+                        shared = Some(match shared {
+                            Some(v) => v.into_iter().filter(|b| of.iter().any(|x| x.to_lowercase() == b.to_lowercase())).collect(),
+                            None => of,
+                        });
+                        if shared.as_ref().is_some_and(|v| v.is_empty()) {
+                            break;
+                        }
+                    }
+                    shared.and_then(|v| v.into_iter().next()).unwrap_or_default()
+                }
+            };
+            bands.entry((band.is_empty(), band.to_lowercase())).or_insert_with(|| (band, Vec::new())).1.push(i);
+        }
+        bands.into_values().collect()
     }
 
     /// Attach a copy: the person's own file stays where it is.
@@ -959,6 +1061,15 @@ impl Library {
         lib.sets.push(SongSet { name: tr("Exemplos").into(), songs: vec![a, d], folder: false, parent: None, ..Default::default() });
         lib.sets.push(SongSet { name: tr("Banda Exemplo").into(), songs: vec![c, e, a], folder: true, parent: None, ..Default::default() });
         lib.sets.push(SongSet { name: tr("Banda Exemplo — Festa").into(), songs: vec![e, c], folder: false, parent: Some(tr("Banda Exemplo").into()), ..Default::default() });
+        lib.gigs.push(crate::gigs::Gig {
+            uid: "exemplo".into(),
+            title: tr("Ensaio de domingo").into(),
+            date: "2027-01-10".into(),
+            time: "10:00".into(),
+            kind: crate::gigs::GigKind::Rehearsal,
+            set: Some(tr("Ensaio de domingo").into()),
+            ..Default::default()
+        });
         lib.last_song = Some(b);
         lib
     }
@@ -1258,6 +1369,36 @@ mod tests {
         assert_eq!(r[0].2, "123");
         assert_eq!(r[0].3, 2, "same day counts once");
         assert_eq!(r[1].3, 1, "older play left out");
+    }
+
+    #[test]
+    fn tags_and_sets_split_by_band() {
+        let mut lib = Library::default();
+        let a = lib.add_song("Alfa\nAna\nKeywords: Lenta, Festa\n".into());
+        let b = lib.add_song("Beta\nRui\nKeywords: lenta\n".into());
+        let c = lib.add_song("Gama\nZeca\nKeywords: Lenta\n".into());
+        let d = lib.add_song("Delta\nzeca\n".into());
+        let mut f = SongSet::new_folder("Os Tais");
+        f.songs = vec![a, b];
+        lib.sets.push(f);
+        let set = |name: &str, songs: Vec<u64>, parent: Option<&str>| SongSet { songs, parent: parent.map(String::from), ..SongSet::new(name) };
+        lib.sets.push(set("Misto", vec![a, c], None));
+        lib.sets.push(set("Do Zeca", vec![c, d], None));
+        lib.sets.push(set("Da pasta", vec![b, a], None));
+        lib.sets.push(set("Vazio", vec![], None));
+        lib.sets.push(set("Escolhido", vec![c], Some("Os Tais")));
+        let one = |t: &str, n: usize| (t.to_string(), n);
+        assert_eq!(
+            lib.groups().band_tags,
+            vec![("Os Tais".to_string(), vec![one("Festa", 1), one("Lenta", 2)]), ("Zeca".to_string(), vec![one("Lenta", 1)])]
+        );
+        assert_eq!(lib.groups().tags, vec![one("Festa", 1), one("Lenta", 3)]);
+        assert_eq!(lib.song_bands(a), vec!["Os Tais"]);
+        assert_eq!(lib.song_bands(d), vec!["zeca"]);
+        assert_eq!(lib.sets_by_band(), vec![("Os Tais".to_string(), vec![3, 5]), ("Zeca".to_string(), vec![2]), (String::new(), vec![1, 4])]);
+        // a library saved before this: tags split, sets as they were
+        let old: Library = serde_json::from_str("{}").unwrap();
+        assert!(old.settings.tags_by_band && !old.settings.sets_by_band);
     }
 
     #[test]

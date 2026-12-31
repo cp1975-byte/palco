@@ -25,6 +25,16 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.10.0
+
+- **Calendar**: gigs, rehearsals and other dates, each kind with its own icon, with the time, the place, notes and the set to play linked to it. It has its own button in the bottom bar.
+- **Tags by band**: the tags of each band are shown apart. Sets can be split by band too: turn on "Split by band", and choose the band of each set.
+- **Tablet held sideways**: the buttons are now in a bar on the side that can be hidden, so more of the song fits.
+- **One bar at the bottom**: the set being played and the next song are together with the other buttons.
+- **More**: the icons and sections at the top stay in place while the rest scrolls.
+- **Song count**: with a filter on, it counts only the songs shown.
+- **Chord editor**: editing a line of chords that ends in a remark no longer puts the chords over the remark.
+
 ### 0.9.0
 
 - **A manual inside the app**: 18 chapters explain, step by step, everything Palco does. It is offered the first time the app opens, right after the language, and stays in More ▸ Settings ▸ Manual, with a search. In Portuguese, English, French and Spanish.

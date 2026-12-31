@@ -1,6 +1,7 @@
 //! Small drawing helpers and dark-menu widgets shared by the screens.
 
 use crate::anim;
+use crate::gigs::GigKind;
 use crate::theme::*;
 use eframe::egui::{
     self, pos2, vec2, Align, Align2, Color32, CornerRadius, FontId, Frame, Id, Layout, Margin, Order, Pos2, Rect,
@@ -715,6 +716,21 @@ pub fn list_header(ui: &mut Ui, text: &str) {
     ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0_f32, MENU_DARK_STROKE));
 }
 
+/// The name of a band inside a group of a list, on a band of its own over the
+/// rows that are its own.
+pub fn band_header(ui: &mut Ui, text: &str) {
+    ui.add_space(8.0);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::same(5), LIST_ROW);
+    let clip = Rect::from_min_max(r.min, pos2(r.right() - 12.0, r.bottom()));
+    bold_text(&ui.painter().with_clip_rect(clip.intersect(ui.clip_rect())), pos2(r.left() + 16.0, r.center().y), Align2::LEFT_CENTER, text, 15.0, LIST_TEXT);
+}
+
+/// The switch over a list that can be split by band, in line with its rows.
+pub fn split_switch(ui: &mut Ui, on: &mut bool) -> bool {
+    egui::Frame::NONE.inner_margin(egui::Margin { left: 6, ..Default::default() }).show(ui, |ui| toggle_row(ui, crate::i18n::tr("Separar por banda"), on)).inner
+}
+
 /// A row that opens something: its name and, on the right, how many things it
 /// holds.
 pub fn browse_row(ui: &mut Ui, label: &str, count: Option<usize>, selected: bool) -> egui::Response {
@@ -859,18 +875,19 @@ pub fn switch_row(ui: &mut Ui, name: &str, about: &str, value: &mut bool) -> boo
     false
 }
 
-/// The parts of a panel, three in a row in one joined grid, to choose which
-/// of them shows.
+/// The parts of a panel, three in a row in one joined grid (all in one row on
+/// a low screen), to choose which of them shows.
 pub fn section_tiles(ui: &mut Ui, tiles: &[(Icon, &str)], chosen: &mut usize) {
     const GAP: f32 = 1.0;
     const H: f32 = 62.0;
     let w = ui.available_width();
-    let tw = (w - 2.0 * GAP) / 3.0;
-    let rows = tiles.len().div_ceil(3) as f32;
+    let cols = if safe_rect(ui.ctx()).height() < 640.0 && w >= 80.0 * tiles.len() as f32 { tiles.len() } else { 3 };
+    let tw = (w - (cols - 1) as f32 * GAP) / cols as f32;
+    let rows = tiles.len().div_ceil(cols) as f32;
     let (all, _) = ui.allocate_exact_size(vec2(w, rows * H + (rows - 1.0) * GAP), Sense::hover());
     ui.painter().rect_filled(all.expand(1.0), CornerRadius::same(5), MENU_DARK_STROKE);
     for (k, (icon, name)) in tiles.iter().enumerate() {
-        let min = all.min + vec2((k % 3) as f32 * (tw + GAP), (k / 3) as f32 * (H + GAP));
+        let min = all.min + vec2((k % cols) as f32 * (tw + GAP), (k / cols) as f32 * (H + GAP));
         let r = Rect::from_min_size(min, vec2(tw, H));
         let resp = ui.interact(r, ui.id().with(("section_tile", k)), Sense::click());
         if resp.clicked() {
@@ -882,7 +899,7 @@ pub fn section_tiles(ui: &mut Ui, tiles: &[(Icon, &str)], chosen: &mut usize) {
         // only the outer corners of the grid are rounded
         let round = |at: bool| if at { 4 } else { 0 };
         let last = tiles.len() - 1;
-        let corners = CornerRadius { nw: round(k == 0), ne: round(k == 2), sw: round(k == last - last % 3), se: round(k == last) };
+        let corners = CornerRadius { nw: round(k == 0), ne: round(k == cols - 1), sw: round(k == last - last % cols), se: round(k == last) };
         p.rect_filled(r, corners, anim::mix(anim::mix(MENU_DARK_BG, SEGMENTED_TRACK, lit), APP_COLOR, on));
         let col = anim::mix(LIST_TEXT, ON_ACCENT, on);
         draw_icon(p, *icon, pos2(r.center().x, r.top() + 22.0), anim::mix(SEARCH_FG, ON_ACCENT, on));
@@ -938,10 +955,22 @@ pub fn safe_rect(ctx: &egui::Context) -> Rect {
 /// A menu panel: full screen on phones, a 540×750 sheet on wide screens.
 /// Returns true when "×" (or the backdrop) was tapped.
 pub fn modal_frame(ctx: &egui::Context, title: &str, content: impl FnOnce(&mut Ui)) -> bool {
+    modal_frame_sized(ctx, title, vec2(MODAL_W, MODAL_H), content)
+}
+
+/// The same panel, `size` points on a wide screen (less when it does not fit).
+pub fn modal_frame_sized(ctx: &egui::Context, title: &str, size: egui::Vec2, content: impl FnOnce(&mut Ui)) -> bool {
+    modal_frame_pinned(ctx, title, size, |_| 0, content)
+}
+
+/// The same panel with a part that stays in place under the title while the
+/// rest scrolls. `pinned` says which part of the panel shows, so that each
+/// keeps its own place in the scrolling.
+pub fn modal_frame_pinned(ctx: &egui::Context, title: &str, size: egui::Vec2, pinned: impl FnOnce(&mut Ui) -> usize, content: impl FnOnce(&mut Ui)) -> bool {
     let screen = safe_rect(ctx);
     let wide = screen.width() >= WIDE;
     let rect = if wide {
-        Rect::from_center_size(screen.center(), vec2(MODAL_W, MODAL_H.min(screen.height() - 40.0)))
+        Rect::from_center_size(screen.center(), size.min(screen.size() - vec2(40.0, 40.0)))
     } else {
         screen
     };
@@ -968,9 +997,15 @@ pub fn modal_frame(ctx: &egui::Context, title: &str, content: impl FnOnce(&mut U
         bold_text(&ui.painter().with_clip_rect(Rect::from_min_max(hr.min, pos2(hr.right() - 60.0, hr.bottom()))), pos2(hr.left() + 22.0, hr.center().y + 2.0), Align2::LEFT_CENTER, title, 23.0, MENUBAR_FG);
         if close_button(ui, pos2(hr.right() - 32.0, hr.center().y + 2.0), Id::new("modal_ok")).clicked() {
             done = true;
-        }        let body = Rect::from_min_max(pos2(rect.left() + 14.0, hr.bottom() + 6.0), pos2(rect.right() - 14.0, rect.bottom() - 6.0));
+        }
+        let body = Rect::from_min_max(pos2(rect.left() + 14.0, hr.bottom() + 6.0), pos2(rect.right() - 14.0, rect.bottom() - 6.0));
         let mut child = ui.new_child(UiBuilder::new().max_rect(body).layout(Layout::top_down(Align::Min)));
-        ScrollArea::vertical().id_salt(("modal_scroll", title)).auto_shrink([false, false]).show(&mut child, |ui| {
+        // what stays is as wide as what scrolls under it
+        let part = child.scope(|ui| {
+            ui.set_width(body.width() - 8.0);
+            pinned(ui)
+        });
+        ScrollArea::vertical().id_salt(("modal_scroll", title, part.inner)).auto_shrink([false, false]).show(&mut child, |ui| {
             ui.set_width(body.width() - 8.0);
             content(ui);
             ui.add_space(30.0);
@@ -1028,11 +1063,87 @@ mod reorder_tests {
     }
 }
 
+/// The colour each kind of day has in the calendar.
+pub fn kind_color(kind: GigKind) -> Color32 {
+    let (r, g, b) = match kind {
+        GigKind::Concert => return APP_COLOR,
+        GigKind::Rehearsal => return SECONDARY,
+        GigKind::Festival => (0x7E, 0xD3, 0x9B),
+        GigKind::Party => (0xF4, 0x8F, 0xBE),
+        GigKind::Church => (0xBD, 0xA4, 0xF5),
+        GigKind::Lesson => (0x6A, 0xD3, 0xD3),
+        GigKind::Recording => (0xFF, 0x8A, 0x80),
+        GigKind::Other => (0xB6, 0xBB, 0xD2),
+    };
+    Color32::from_rgb(r, g, b)
+}
+
+/// The picture of a kind of day, `size` points across.
+pub fn draw_kind_icon(p: &egui::Painter, kind: GigKind, c: Pos2, size: f32, col: Color32) {
+    // drawn on a 20 x 20 grid
+    let k = size / 20.0;
+    let s = Stroke::new((1.9 * k).max(1.1), col);
+    let at = |x: f32, y: f32| pos2(c.x + x * k, c.y + y * k);
+    let line = |pts: &[(f32, f32)]| {
+        p.add(Shape::line(pts.iter().map(|q| at(q.0, q.1)).collect(), s));
+    };
+    match kind {
+        GigKind::Concert => {
+            // a hand microphone, tilted
+            p.circle_filled(at(3.6, -4.4), 4.7 * k, col);
+            p.add(Shape::convex_polygon(vec![at(-1.0, -1.6), at(1.4, 1.0), at(-6.6, 8.6), at(-8.4, 6.8)], col, Stroke::NONE));
+        }
+        GigKind::Rehearsal => {
+            // a metronome
+            line(&[(-3.2, -8.6), (3.2, -8.6), (7.0, 8.6), (-7.0, 8.6), (-3.2, -8.6)]);
+            line(&[(0.0, 5.0), (6.6, -5.6)]);
+            line(&[(-5.8, 4.6), (5.8, 4.6)]);
+            p.circle_filled(at(3.7, -1.0), 2.0 * k, col);
+        }
+        GigKind::Festival => {
+            // a big tent with its flag
+            line(&[(0.0, -9.4), (0.0, -4.4)]);
+            p.add(Shape::convex_polygon(vec![at(0.0, -9.8), at(5.4, -7.8), at(0.0, -5.8)], col, Stroke::NONE));
+            line(&[(0.0, -4.4), (-9.4, 2.4), (-7.4, 8.6), (7.4, 8.6), (9.4, 2.4), (0.0, -4.4)]);
+            line(&[(-2.8, 8.6), (0.0, 2.2), (2.8, 8.6)]);
+        }
+        GigKind::Party => {
+            // a balloon
+            p.add(egui::epaint::EllipseShape::filled(at(0.0, -3.4), vec2(5.6, 6.4) * k, col));
+            p.add(Shape::convex_polygon(vec![at(0.0, 2.2), at(2.2, 5.2), at(-2.2, 5.2)], col, Stroke::NONE));
+            line(&[(0.0, 5.0), (1.4, 7.0), (-0.8, 9.6)]);
+        }
+        GigKind::Church => {
+            // a chapel
+            line(&[(0.0, -9.8), (0.0, -3.8)]);
+            line(&[(-2.4, -7.6), (2.4, -7.6)]);
+            line(&[(-7.0, 8.8), (-7.0, 1.4), (0.0, -4.0), (7.0, 1.4), (7.0, 8.8), (-7.0, 8.8)]);
+            line(&[(0.0, 8.8), (0.0, 4.4)]);
+        }
+        GigKind::Lesson => {
+            // a graduate's cap
+            p.add(Shape::convex_polygon(vec![at(0.0, -7.2), at(9.6, -2.6), at(0.0, 2.0), at(-9.6, -2.6)], col, Stroke::NONE));
+            line(&[(-5.4, 1.4), (-5.4, 5.4), (0.0, 7.8), (5.4, 5.4), (5.4, 1.4)]);
+            line(&[(9.0, -2.4), (9.0, 5.0)]);
+        }
+        GigKind::Recording => {
+            p.circle_stroke(c, 8.2 * k, s);
+            p.circle_filled(c, 4.4 * k, col);
+        }
+        GigKind::Other => {
+            // a tag on a string
+            line(&[(-8.6, -8.0), (-0.6, -8.0), (8.6, 1.2), (1.0, 8.8), (-8.6, -0.6), (-8.6, -8.0)]);
+            p.circle_filled(at(-4.4, -4.0), 1.8 * k, col);
+        }
+    }
+}
+
 /// The places of the app, in the rail or the tabs.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum NavItem {
     Songs,
     Sets,
+    Calendar,
     Tracks,
     Studio,
     Link,
@@ -1059,6 +1170,16 @@ pub fn draw_nav_icon(p: &egui::Painter, item: NavItem, c: Pos2, col: Color32) {
                 p.circle_filled(at(-8.5, y), 2.1, col);
                 p.line_segment([at(-3.0, y), at(10.0, y)], s);
             }
+        }
+        NavItem::Calendar => {
+            // a page of a wall calendar with one day marked
+            let r = Rect::from_min_max(at(-10.0, -7.5), at(10.0, 10.0));
+            p.rect_stroke(r, CornerRadius::same(3), s, egui::StrokeKind::Middle);
+            p.line_segment([at(-10.0, -1.8), at(10.0, -1.8)], s);
+            for x in [-4.8, 4.8] {
+                p.line_segment([at(x, -10.6), at(x, -5.4)], s);
+            }
+            p.circle_filled(at(4.4, 4.2), 2.5, col);
         }
         NavItem::Tracks => {
             // three faders
@@ -1117,6 +1238,40 @@ pub fn header_button(ui: &Ui, r: Rect, resp: &egui::Response, icon: Icon, active
     let bg = anim::mix(anim::mix(MENUBAR_BG, SEGMENTED_TRACK, anim::hover(ui, resp)), LIST_SELECTED, lit);
     ui.painter().rect_filled(Rect::from_center_size(r.center(), vec2(r.width() - 4.0, 38.0)), CornerRadius::same(5), bg);
     draw_icon(ui.painter(), icon, r.center(), if active { APP_COLOR } else { MENUBAR_FG });
+}
+
+/// The three lines that show the side bar or put it away.
+pub fn menu_button(ui: &Ui, r: Rect, id: &str, tip: &str) -> egui::Response {
+    let resp = ui.interact(r, Id::new(id), Sense::click()).on_hover_text(tip);
+    let c = r.center();
+    if resp.hovered() {
+        ui.painter().rect_filled(Rect::from_center_size(c, vec2(42.0, 38.0)), CornerRadius::same(5), SEGMENTED_TRACK);
+    }
+    for dy in [-6.5, 0.0, 6.5] {
+        ui.painter().hline(c.x - 10.0..=c.x + 10.0, c.y + dy, Stroke::new(2.0_f32, MENUBAR_FG));
+    }
+    resp
+}
+
+/// A button of the side bar: its picture over its name, the whole cell lit
+/// when it is in use. A low screen leaves the names out.
+pub fn rail_button(ui: &Ui, r: Rect, resp: &egui::Response, icon: Icon, name: &str, active: bool) {
+    let lit = anim::on(ui, resp.id.with("open"), active, anim::MOVE);
+    let bg = anim::mix(anim::mix(MENUBAR_BG, SEGMENTED_TRACK, anim::hover(ui, resp) * 0.6), LIST_SELECTED, lit);
+    ui.painter().rect_filled(r, CornerRadius::ZERO, bg);
+    let named = r.height() >= 50.0;
+    let c = if named { pos2(r.center().x, r.center().y - 10.0) } else { r.center() };
+    let col = anim::mix(SEARCH_FG, APP_COLOR, lit);
+    draw_icon(ui.painter(), icon, c, col);
+    if named {
+        let mut size = 12.0;
+        let mut g = ui.painter().layout_no_wrap(name.to_string(), FontId::proportional(size), col);
+        while g.size().x > r.width() - 4.0 && size > 9.0 {
+            size -= 0.5;
+            g = ui.painter().layout_no_wrap(name.to_string(), FontId::proportional(size), col);
+        }
+        ui.painter().galley(pos2(c.x - g.size().x / 2.0, c.y + 19.0), g, col);
+    }
 }
 
 /// A small choice in a row of them.
