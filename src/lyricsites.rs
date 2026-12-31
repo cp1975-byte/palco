@@ -1,8 +1,8 @@
-//! The sites asked for the words of a song when LRCLIB does not have it, all at
-//! the same time. Most keep each song at an address made from its names and
+//! The sites asked for the words of a song when LRCLIB does not have it, and to
+//! confirm what it says, all at the same time. Most keep each song at an address made from its names and
 //! need only a line in `SITES`; the others are searched first.
 
-use crate::lyrics::{chart_words, core, is_the_song, singular, tidy, words, Found, JOINS};
+use crate::lyrics::{chart_words, core, is_the_song, same_song, singular, tidy, words, Found, JOINS};
 use crate::webimport::{self, decode_entities, fetch, fetch_quick, html_to_text, url_encode, SearchHit};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -62,15 +62,19 @@ fn first(artist: &str) -> String {
 /// Every site at once. Ends a moment after the first right answer (so there
 /// is more than one text to choose from), never waiting for the slow ones.
 /// Also says whether there is internet at all.
-pub fn ask_all(title: &str, artist: &str) -> (Vec<Found>, bool) {
+/// `have`: right answers from LRCLIB, to be confirmed: only a short time is
+/// spent on that, and it ends with the first site that says the same.
+pub fn ask_all(title: &str, artist: &str, have: &[Found]) -> (Vec<Found>, bool) {
     let (t, a) = (core(title), core(artist));
+    let mut until = Instant::now() + Duration::from_secs(if have.is_empty() { 20 } else { 8 });
     // the song list of Cifra Club gives the right names of what was typed
-    let listed = webimport::songs_listed(&format!("{t} {a}"));
+    let listed = if have.is_empty() { webimport::songs_listed(&format!("{t} {a}")) } else { Ok(Vec::new()) };
     let reached = listed.is_ok();
     let listed = listed.unwrap_or_default();
     let right = |h: &SearchHit| is_the_song(&Found { title: h.title.clone(), artist: h.artist.clone(), ..Default::default() }, title, artist);
     let known = listed.iter().find(|h| right(h)).cloned();
-    let names = spellings(known.as_ref().map(|h| (core(&h.title), core(&h.artist))), &t, &a);
+    let known = known.map(|h| (h.title, h.artist)).or_else(|| have.first().map(|f| (f.title.clone(), f.artist.clone())));
+    let names = spellings(known.map(|(t, a)| (core(&t), core(&a))), &t, &a);
     let query = format!("{t} {a}").trim().to_string();
 
     let (tx, rx) = channel::<Vec<Found>>();
@@ -81,8 +85,11 @@ pub fn ask_all(title: &str, artist: &str) -> (Vec<Found>, bool) {
         });
     };
     for site in &SITES {
-        let names = names.clone();
-        ask(Box::new(move || on_page(site, &names).into_iter().collect()));
+        // the likeliest name does not make the others wait for its answer
+        let (first, rest) = names.split_at(names.len().min(1));
+        for names in [first.to_vec(), rest.to_vec()] {
+            ask(Box::new(move || on_page(site, &names).into_iter().collect()));
+        }
     }
     for search in [musica, netease] {
         let (q, t, a) = (query.clone(), title.to_string(), artist.to_string());
@@ -94,19 +101,27 @@ pub fn ask_all(title: &str, artist: &str) -> (Vec<Found>, bool) {
     drop(tx);
 
     let mut out: Vec<Found> = Vec::new();
-    let mut until = Instant::now() + Duration::from_secs(20);
     let mut sure = false;
+    // (NetEase and lyrics.ovh repeat the mistakes of LRCLIB)
+    let checks = |f: &Found| ![OVH, "NetEase"].contains(&f.source);
+    let confirmed = |f: &Found| checks(f) && is_the_song(f, title, artist) && have.iter().any(|h| same_song(&h.text, &f.text));
     loop {
         match rx.recv_timeout(until.saturating_duration_since(Instant::now())) {
-            Ok(l) => out.extend(l),
+            Ok(l) => {
+                let enough = l.iter().any(confirmed);
+                out.extend(l);
+                if enough {
+                    break;
+                }
+            }
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,
         }
-        if !sure && out.iter().any(|f| f.source != OVH && is_the_song(f, title, artist)) {
+        if !sure && out.iter().any(|f| (if have.is_empty() { f.source != OVH } else { checks(f) }) && is_the_song(f, title, artist)) {
             sure = true;
             until = until.min(Instant::now() + Duration::from_millis(2500));
         }
     }
-    if sure {
+    if sure || !have.is_empty() {
         return (out, true);
     }
     // last, a chart without its chords
@@ -136,6 +151,10 @@ fn spellings(known: Option<Names>, t: &str, a: &str) -> Vec<Names> {
         out.truncate(3);
     } else {
         out.push((t.to_string(), a.to_string()));
+    }
+    // some sites have The Egyptian Lover as "egyptian lover"
+    if let Some((t, a)) = out.first().filter(|(_, a)| a.len() > 6 && a.get(..4).is_some_and(|x| x.eq_ignore_ascii_case("the "))).cloned() {
+        out.push((t, a[4..].to_string()));
     }
     // Vagalume has Irmãos Verdades as "irmaos-verdade"
     let Some(base) = out.first().cloned() else { return out };
@@ -401,6 +420,7 @@ mod tests {
         let n = |k: Option<(&str, &str)>, t: &str, a: &str| spellings(k.map(|(t, a)| (t.into(), a.into())), t, a).into_iter().map(|x| x.1).collect::<Vec<_>>();
         assert_eq!(n(Some(("Garota Atrevida", "Irmãos Verdades")), "garota atrevida", "irmaos verdade"), ["Irmãos Verdades", "irmaos verdade"]);
         assert_eq!(n(None, "Noite", "D.A.M.A"), ["D.A.M.A", "D.A.M.As", "dama"]);
+        assert_eq!(n(None, "Noite", "The Banda"), ["The Banda", "Banda", "The Bandas"]);
         assert!(n(None, "Noite", "").is_empty());
         assert_eq!(n(None, "garota atrevida dos irmaos verdade", ""), ["irmaos verdade", "irmaos verdades"]);
         assert_eq!(n(None, "Porto de Abrigo - Banda", "")[0], "Banda");
@@ -433,7 +453,8 @@ mod tests {
     /// Each site by itself: `cargo test --lib live_sites -- --ignored --nocapture`
     #[test]
     #[ignore]
-    fn live_sites() {        let songs = [("Yellow", "Coldplay"), ("Garota Atrevida", "Irmãos Verdades")];
+    fn live_sites() {
+        let songs = [("Yellow", "Coldplay"), ("Garota Atrevida", "Irmãos Verdades")];
         let jobs: Vec<_> = songs
             .iter()
             .flat_map(|&(t, a)| {

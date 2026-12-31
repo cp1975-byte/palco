@@ -25,6 +25,10 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.11.2
+
+- **The right lyrics**: when you search for lyrics only, the words found are now compared with other lyrics sites, so a song listed with another song's words no longer comes first. Artists are also found with or without "The" in front of the name.
+
 ### 0.11.1
 
 - **Pedals that send arrows**: the Pedals page now recognises pedals that send the up and down arrows, such as the M-VAVE Cube Turner. The drawing lights up when you press, and changing what each switch does now takes effect.

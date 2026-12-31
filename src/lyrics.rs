@@ -1,6 +1,6 @@
 //! The words of a song, without chords: looked for on the internet (LRCLIB, a
-//! free and open lyrics library; then sixteen other sites, see `lyricsites`)
-//! and made ready to be a song.
+//! free and open lyrics library, and sixteen other sites that confirm or
+//! complete it, see `lyricsites`) and made ready to be a song.
 
 use crate::i18n::tr;
 use crate::song;
@@ -53,6 +53,7 @@ pub fn search(title: &str, artist: &str) -> Answer {
         return Err(tr("escreva primeiro o título da música").to_string());
     }
     let first = asks[0].clone();
+    let right = |l: &[Found]| l.iter().any(|f| is_the_song(f, title, artist));
     let mut all: Vec<Found> = Vec::new();
     let mut failed = None;
     for q in asks {
@@ -63,21 +64,22 @@ pub fn search(title: &str, artist: &str) -> Answer {
                 break;
             }
         }
-        if all.iter().any(|f| is_the_song(f, title, artist)) {
+        if right(&all) {
             break;
         }
     }
-    if !all.iter().any(|f| is_the_song(f, title, artist)) {
-        let (more, reached) = lyricsites::ask_all(title, artist);
-        all.extend(more);
-        // it may have been only a busy moment
-        if failed.is_some() && !all.iter().any(|f| is_the_song(f, title, artist)) {
-            if let Ok(body) = fetch_quick(&format!("https://lrclib.net/api/search?{first}")) {
-                all.extend(read_lrclib(&body));
-            }
+    // anyone can write in LRCLIB, and it has wrong words under right names
+    // ("Egypt, Egypt"): what it says is always checked with the other sites
+    let have: Vec<Found> = all.iter().filter(|f| is_the_song(f, title, artist)).cloned().collect();
+    let (more, reached) = lyricsites::ask_all(title, artist, &have);
+    all.extend(more);
+    // it may have been only a busy moment
+    if failed.is_some() && !right(&all) {
+        if let Ok(body) = fetch_quick(&format!("https://lrclib.net/api/search?{first}")) {
+            all.extend(read_lrclib(&body));
         }
-        failed = failed.filter(|_| !reached);
     }
+    failed = failed.filter(|_| !reached);
     let out = ranked(all, title, artist);
     match failed {
         Some(e) if out.is_empty() => Err(e),
@@ -106,10 +108,21 @@ pub(crate) fn chart_words(text: &str) -> String {
 
 fn read_lrclib(body: &str) -> Vec<Found> {
     let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
-    let s = |x: &serde_json::Value, k: &str| x[k].as_str().unwrap_or("").trim().to_string();
+    // (some names come with what separates them in a music file)
+    let s = |x: &serde_json::Value, k: &str| x[k].as_str().unwrap_or("").replace('\u{feff}', "").split('\0').map(str::trim).filter(|p| !p.is_empty()).fold(Vec::new(), |mut l, p| {
+        if !l.contains(&p) {
+            l.push(p);
+        }
+        l
+    }).join(", ");
     let one = |x: &serde_json::Value| {
         let text = tidy(x["plainLyrics"].as_str().unwrap_or(""));
-        (!text.is_empty()).then(|| Found { title: s(x, "trackName"), artist: s(x, "artistName"), album: s(x, "albumName"), seconds: x["duration"].as_f64().unwrap_or(0.0) as f32, text, source: "LRCLIB", sure: false })
+        let mut artist = s(x, "artistName");
+        // ("D.a.M.A, D.a.M.A")
+        if let Some((one, _)) = artist.split_once(", ").filter(|(a, b)| a == b) {
+            artist = one.to_string();
+        }
+        (!text.is_empty()).then(|| Found { title: s(x, "trackName"), artist, album: s(x, "albumName"), seconds: x["duration"].as_f64().unwrap_or(0.0) as f32, text, source: "LRCLIB", sure: false })
     };
     v.as_array().map(|l| l.iter().filter_map(one).collect()).unwrap_or_default()
 }
@@ -122,6 +135,39 @@ fn alike(a: &str, b: &str) -> bool {
     x == y && few * 10 >= many * 9 || (x.len() > 12 && x.intersection(&y).count() * 100 >= x.len().max(y.len()) * 88 && few * 100 >= many * 88)
 }
 
+fn word_set(s: &str) -> BTreeSet<String> {
+    words(s).into_iter().collect()
+}
+
+/// Are they the words of the same song, even if one has verses the other lacks?
+pub(crate) fn same_song(a: &str, b: &str) -> bool {
+    mostly(&word_set(a), &word_set(b))
+}
+
+fn mostly(a: &BTreeSet<String>, b: &BTreeSet<String>) -> bool {
+    a.intersection(b).count() * 2 >= a.len().min(b.len())
+}
+
+/// The texts that are of another song, says a better source: one that more
+/// sites agree on or, one against one, where somebody checks what is written.
+fn doubted(all: &[Found]) -> Vec<bool> {
+    let sets: Vec<_> = all.iter().map(|f| word_set(&f.text)).collect();
+    let score = |i: usize| {
+        let with: BTreeSet<&str> = (0..all.len()).filter(|&k| all[k].sure && (k == i || mostly(&sets[i], &sets[k]))).map(|k| all[k].source).collect();
+        (with.len(), with.iter().any(|s| !["LRCLIB", "NetEase"].contains(s)))
+    };
+    let scores: Vec<_> = (0..all.len()).map(score).collect();
+    (0..all.len()).map(|i| (0..all.len()).any(|k| all[k].sure && scores[k] > scores[i] && !mostly(&sets[i], &sets[k]))).collect()
+}
+
+/// The same name as another source writes it, if that has the capital letters
+/// this one lacks ("Egyptian lover").
+fn well_written(name: &str, others: &[String]) -> String {
+    let small = |s: &str| s.split_whitespace().filter(|w| w.starts_with(char::is_lowercase)).count();
+    let same = |o: &&String| words(o).concat() == words(name).concat() && small(o) < small(name);
+    others.iter().filter(same).min_by_key(|o| small(o)).cloned().unwrap_or_else(|| name.to_string())
+}
+
 /// Right songs first, studio versions before live ones, each text once.
 fn ranked(mut all: Vec<Found>, title: &str, artist: &str) -> Vec<Found> {
     let asked = words(&format!("{title} {artist}"));
@@ -131,19 +177,24 @@ fn ranked(mut all: Vec<Found>, title: &str, artist: &str) -> Vec<Found> {
     }
     // nothing in common with what was asked: noise
     all.retain(|f| f.sure || words(&format!("{} {}", f.title, f.artist)).iter().any(|w| w.len() > 2 && asked.contains(w)));
+    let names: Vec<String> = all.iter().filter(|f| f.sure).flat_map(|f| [core(&f.title), f.artist.clone()]).collect();
+    for f in all.iter_mut().filter(|f| f.sure) {
+        (f.title, f.artist) = (well_written(&f.title, &names), well_written(&f.artist, &names));
+    }
     let other_version = |f: &Found| words(&format!("{} {}", f.title, f.album)).iter().any(|w| ["live", "vivo", "acoustic", "acustico", "remix", "karaoke"].contains(&w.as_str()) && !asked.contains(w));
     all.sort_by_key(|f| (!f.sure, other_version(f), !f.text.contains("\n\n"), lyricsites::place(f.source)));
+    let wrong = doubted(&all);
     // a text other sites have too comes before one that only one site has
-    let mut kept: Vec<(usize, Found)> = Vec::new();
-    for f in all {
-        match kept.iter_mut().find(|(_, k)| alike(&k.text, &f.text)) {
-            Some(k) => k.0 += usize::from(k.1.source != f.source && f.sure),
-            None => kept.push((0, f)),
+    let mut kept: Vec<(usize, bool, Found)> = Vec::new();
+    for (f, wrong) in all.into_iter().zip(wrong) {
+        match kept.iter_mut().find(|(_, _, k)| alike(&k.text, &f.text)) {
+            Some(k) => k.0 += usize::from(k.2.source != f.source && f.sure),
+            None => kept.push((0, wrong, f)),
         }
     }
-    kept.sort_by_key(|(more, f)| (!f.sure, other_version(f), *more == 0));
+    kept.sort_by_key(|(more, wrong, f)| (!f.sure, *wrong, other_version(f), *more == 0));
     kept.truncate(12);
-    kept.into_iter().map(|(_, f)| f).collect()
+    kept.into_iter().map(|(_, _, f)| f).collect()
 }
 
 /// What may be between a song and its artist, in one line.
@@ -207,9 +258,11 @@ pub(crate) fn is_the_song(f: &Found, title: &str, artist: &str) -> bool {
     let ft = f.title.split_once(" - ").filter(|(a, _)| same_artist(a, &f.artist)).map_or(f.title.as_str(), |x| x.1);
     if artist.trim().is_empty() {
         let (q, t, a) = (singular(&core(title)), singular(&core(ft)), singular(&f.artist));
+        // "The Egyptian Lover" is asked for as "Egyptian Lover"
+        let a: Vec<String> = if a.len() > 1 && a[0] == "the" { a[1..].to_vec() } else { a };
         // "Garota Atrevida dos Irmãos Verdade"
         let joins = |w: &str| w == "e" || JOINS.contains(&w);
-        return !t.is_empty() && !a.is_empty() && within(&t, &q) && within(&a, &q) && q.iter().all(|w| t.contains(w) || a.contains(w) || joins(w));
+        return !t.is_empty() && !a.is_empty() && within(&t, &q) && within(&a, &q) && q.iter().all(|w| t.contains(w) || a.contains(w) || w == "the" || joins(w));
     }
     (same_title(ft, title) && same_artist(&f.artist, artist))
         // a video called "Title - Artist"
@@ -335,6 +388,7 @@ mod tests {
         assert!(is_the_song(&f("Porto Sentido", "Rui Veloso"), "Rui Veloso Porto Sentido", ""));
         assert!(is_the_song(&f("Garota Atrevida", "Irmãos Verdades"), "garota atrevida", "irmaos verdade"));
         assert!(is_the_song(&f("Garota Atrevida", "Irmãos Verdades"), "garota atrevida dos irmaos verdade", ""));
+        assert!(is_the_song(&f("Egypt, Egypt", "The Egyptian Lover"), "egypt, egypt do egyptian lover", ""));
         // others
         assert!(!is_the_song(&f("Bem Vindo a Casa.", "Slow J"), "Casa", "Slow J"));
         assert!(!is_the_song(&f("Casa", "Outra Banda"), "Casa", "Slow J"));
@@ -355,10 +409,32 @@ mod tests {
     }
 
     #[test]
+    fn wrong_words_under_the_right_name() {
+        let from = |source: &'static str, text: &str| Found { text: text.into(), source, ..f("Noite", "Banda") };
+        let bad = "she is shackled to the dark\nall alone again\nnobody hears a sound";
+        let good = "pyramids are shiny\nwomen on the nile\ndance until morning";
+        let first = |l: Vec<Found>| ranked(l, "Noite", "Banda").iter().map(|f| f.text.clone()).collect::<Vec<_>>();
+        // one against one; the other stays in the list
+        assert_eq!(first(vec![from("LRCLIB", bad), from("LRCLIB", bad), from("Tekstowo", good)]), [good, bad]);
+        // lyrics.ovh repeating it proves nothing
+        assert_eq!(first(vec![from("LRCLIB", bad), from(lyricsites::OVH, bad), from("Tekstowo", good)])[0], good);
+        // more sites say the same as LRCLIB
+        assert_eq!(first(vec![from("LRCLIB", bad), from("Vagalume", bad), from("Tekstowo", good)])[0], bad);
+        // only a verse less: not another song
+        assert_eq!(first(vec![from("LRCLIB", good), from("Tekstowo", "pyramids are shiny\nwomen on the nile")])[0], good);
+        // nobody else has it
+        assert_eq!(first(vec![from("LRCLIB", bad)]), [bad]);
+    }
+
+    #[test]
     fn answers_are_read() {
         let r = read_lrclib(r#"[{"trackName":"T","artistName":"A","albumName":"B","duration":61.5,"instrumental":false,"plainLyrics":"um\r\ndois\n\n\n[Chorus: X]\ntrês [x2]\n"},{"trackName":"I","artistName":"A","instrumental":true,"plainLyrics":null}]"#);
         assert_eq!(r.len(), 1);
         assert_eq!((r[0].text.as_str(), r[0].seconds), ("um\ndois\n\nChorus:\ntrês (x2)", 61.5));
+        assert_eq!(read_lrclib("[{\"trackName\":\"T\",\"artistName\":\"A\\u0000\\ufeffB\\u0000A\",\"plainLyrics\":\"um\"}]")[0].artist, "A, B");
+        assert_eq!(read_lrclib(r#"[{"trackName":"T, T","artistName":"A, A","plainLyrics":"um"}]"#)[0].title, "T, T");
+        assert_eq!(read_lrclib(r#"[{"trackName":"T, T","artistName":"A, A","plainLyrics":"um"}]"#)[0].artist, "A");
+        assert_eq!(well_written("Egyptian lover", &["Outro".into(), "Egyptian Lover".into()]), "Egyptian Lover");
         assert!(read_lrclib("<html>").is_empty());
     }
 
@@ -392,6 +468,23 @@ mod tests {
         }
     }
 
+    /// Wrong words under the right name, again and again: the answer cannot
+    /// depend on which site was faster. `cargo test --lib live_steady -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs internet"]
+    fn live_steady() {
+        let mut bad = 0;
+        for i in 0..8 {
+            let (t, a) = [("Egypt Egypt", "The Egyptian Lover"), ("egypt, egypt", "Egyptian Lover")][i % 2];
+            let start = std::time::Instant::now();
+            let l = search(t, a).unwrap_or_default();
+            let ok = l.first().is_some_and(|f| f.sure && f.text.to_lowercase().contains("pyramids"));
+            bad += usize::from(!ok);
+            println!("{a}: {ok} {:.1}s {:?}", start.elapsed().as_secs_f32(), l.iter().map(|f| (f.source, f.sure)).collect::<Vec<_>>());
+        }
+        assert_eq!(bad, 0);
+    }
+
     /// `cargo test --lib live_lyrics -- --ignored --nocapture`
     #[test]
     #[ignore]
@@ -408,6 +501,9 @@ mod tests {
             ("garota atrevida", "irmaos verdade"),
             ("garota atrevida dos irmaos verdade", ""),
             ("Porto Sentido", ""),
+            ("egypt, egypt", "Egyptian Lover"),
+            ("Egypt Egypt", "The Egyptian Lover"),
+            ("egypt, egypt do Egyptian Lover", ""),
             ("Qzxv Wkjh Nada", "Ptrqz"),
         ];
         let jobs: Vec<_> = asks.iter().map(|(t, a)| (t, a, find(t, a))).collect();
@@ -415,11 +511,14 @@ mod tests {
         for (t, a, rx) in jobs {
             let r = rx.recv().unwrap();
             match &r {
-                Ok(l) => println!("{t} / {a}: {} {:?}", l.len(), l.first().map(|f| (f.sure, &f.title, &f.artist, f.text.lines().next().unwrap_or("").to_string(), f.text.matches("\n\n").count()))),
+                Ok(l) => println!("{t} / {a}: {} {:?}", l.len(), l.first().map(|f| (f.sure, f.source, &f.title, &f.artist, f.text.lines().next().unwrap_or("").to_string(), f.text.matches("\n\n").count()))),
                 Err(e) => println!("{t} / {a}: ERR {e}"),
+            }
+            if t.to_lowercase().starts_with("egypt") {
+                assert!(r.as_ref().is_ok_and(|l| l.first().is_some_and(|f| f.sure && f.text.to_lowercase().contains("pyramids"))), "{t} / {a}");
             }
             sure += r.is_ok_and(|l| l.first().is_some_and(|f| f.sure)) as usize;
         }
-        assert!(sure >= 8, "{sure}");
+        assert!(sure >= 11, "{sure}");
     }
 }

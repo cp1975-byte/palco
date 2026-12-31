@@ -25,6 +25,10 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.11.2
+
+- **La letra correcta**: al buscar solo la letra, el texto encontrado se compara ahora con otros sitios de letras, y una canción que tenga allí la letra de otra ya no aparece primero. Los artistas también se encuentran con o sin "The" delante del nombre.
+
 ### 0.11.1
 
 - **Pedales que envían flechas**: la página Pedales reconoce ahora los pedales que envían las flechas arriba y abajo, como el M-VAVE Cube Turner. El dibujo se ilumina al pisar, y cambiar la función de cada pulsador ya tiene efecto.

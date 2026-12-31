@@ -25,6 +25,10 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.11.2
+
+- **A letra certa**: ao procurar só a letra, o texto encontrado é agora comparado com outros sites de letras, e uma música que tenha lá a letra de outra deixa de aparecer em primeiro. Os artistas também são encontrados com ou sem "The" antes do nome.
+
 ### 0.11.1
 
 - **Pedais que enviam setas**: a página Pedais reconhece agora os pedais que enviam as setas para cima e para baixo, como o M-VAVE Cube Turner. O desenho acende quando carrega, e mudar a função de cada gatilho passa a ter efeito.
