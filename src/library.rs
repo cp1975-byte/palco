@@ -216,6 +216,9 @@ pub struct Settings {
     /// The language was picked on the first start (a library from before has it)
     #[serde(default = "yes")]
     pub language_chosen: bool,
+    /// The question about the manual, right after the language, waits for an answer
+    #[serde(default)]
+    pub ask_manual: bool,
     // metronome sound: 0 click, 1 wood, 2 bell, 3 hi-hat, 4 digital (OpenSong metronome sounds)
     pub metronome_sound: usize,
     // tuner instrument (index into audio::TUNINGS; 0 chromatic)
@@ -309,6 +312,7 @@ impl Default for Settings {
             stage_mode: false,
             language: 0,
             language_chosen: false,
+            ask_manual: false,
             metronome_sound: 0,
             tuner_instrument: 0,
             sync_device: String::new(),
@@ -890,6 +894,7 @@ impl Library {
             copy_error: keep.copy_error,
             language: keep.language,
             language_chosen: keep.language_chosen,
+            ask_manual: keep.ask_manual,
             ..p
         };
     }

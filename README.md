@@ -15,6 +15,8 @@ drum machine, rehearsal recorder, band link over WiFi (leader and followers), MI
 WebDAV cloud sync, computer–tablet sync over WiFi, an AI Studio on the computer (recording → chord chart, with the chords checked by dragging them), a lyrics projector for a TV or second screen, stage mode (one section at a
 time, with the projector following along), find and replace, CCLI usage report and settings profiles.
 
+A manual inside the app explains everything it does: Palco offers it on first start, and it stays in More ▸ Settings ▸ Manual.
+
 | Song | Library | Stage mode | Settings (French) |
 |---|---|---|---|
 | ![song](screenshots/song.png) | ![library](screenshots/library.png) | ![stage](screenshots/stage-mode.png) | ![settings](screenshots/settings-french.png) |
@@ -22,6 +24,11 @@ time, with the projector following along), find and replace, CCLI usage report a
 Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer.
 
 ## What's new
+
+### 0.9.0
+
+- **A manual inside the app**: 18 chapters explain, step by step, everything Palco does. It is offered the first time the app opens, right after the language, and stays in More ▸ Settings ▸ Manual, with a search. In Portuguese, English, French and Spanish.
+- **A new icon**: a tablet with music notes.
 
 ### 0.8.1
 

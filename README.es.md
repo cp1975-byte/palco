@@ -15,6 +15,8 @@ batería, grabadora de ensayos, conexión con la banda por WiFi (líder y seguid
 sincronización en la nube por WebDAV, sincronización entre ordenador y tableta por WiFi, un Estudio IA en el ordenador (grabación → cifrado, con los acordes revisados arrastrándolos), un proyector de letras para una TV o segunda pantalla, modo escenario (una sección cada
 vez, con el proyector acompañando), buscar y reemplazar, informe de uso CCLI y perfiles de ajustes.
 
+Un manual dentro de la app explica todo lo que hace: Palco lo propone la primera vez que se abre y queda siempre en Más ▸ Ajustes ▸ Manual.
+
 | Canción | Biblioteca | Modo escenario | Ajustes (en francés) |
 |---|---|---|---|
 | ![canción](screenshots/song.png) | ![biblioteca](screenshots/library.png) | ![escenario](screenshots/stage-mode.png) | ![ajustes](screenshots/settings-french.png) |
@@ -22,6 +24,11 @@ vez, con el proyector acompañando), buscar y reemplazar, informe de uso CCLI y 
 Descargue desde la página Releases: la app de Android (APK); para Linux, el `.deb` (Ubuntu, Debian, Mint, Pop!_OS), el `.rpm` (Fedora, openSUSE), la `.AppImage` (cualquier distribución: hágala ejecutable y ábrala), el paquete de Arch o el `.tar.gz` (descomprima y ejecute `./install.sh`) — distribuciones de 2024 en adelante; para Windows, el instalador `-setup.exe`.
 
 ## Novedades
+
+### 0.9.0
+
+- **Un manual dentro de la app**: 18 capítulos explican, paso a paso, todo lo que hace Palco. Se propone la primera vez que se abre la app, justo después del idioma, y queda en Más ▸ Ajustes ▸ Manual, con búsqueda. En portugués, inglés, francés y español.
+- **Un icono nuevo**: una tableta con notas musicales.
 
 ### 0.8.1
 

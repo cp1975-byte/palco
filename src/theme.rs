@@ -187,46 +187,97 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_style(style);
 }
 
-/// The app's icon, drawn here (no image file): a spotlight falling on an
-/// empty stage. RGBA, `n`×`n`.
+/// The app's icon, drawn here (no image file): a tablet with music notes on
+/// its lit screen and two more leaving it. RGBA, `n`×`n`.
 pub fn app_icon(n: u32) -> Vec<u8> {
-    let s = n as f32 / 256.0;
+    icon(n, 256.0, true)
+}
+
+/// Only the tablet and its notes, on nothing, in the middle of a picture that
+/// shows `span` of the icon's 256 units: the front layer of the Android icon
+/// (404, the edge is for the launcher to cut) and the mark in the side bar.
+pub fn icon_art(n: u32, span: f32) -> Vec<u8> {
+    icon(n, span, false)
+}
+
+fn icon(n: u32, span: f32, tile: bool) -> Vec<u8> {
+    const TOP: [f32; 3] = [44.0, 48.0, 92.0];
+    const BOTTOM: [f32; 3] = [19.0, 21.0, 38.0];
+    const INK: [f32; 3] = [27.0, 30.0, 58.0];
+    const FRAME: [f32; 3] = [241.0, 242.0, 250.0];
+    const GLOW: [f32; 3] = [255.0, 208.0, 122.0];
+    const AMBER: [f32; 3] = [245.0, 168.0, 52.0];
+    let s = n as f32 / span;
     let cover = |d: f32| (0.5 - d * s).clamp(0.0, 1.0);
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    let amber = [245.0, 176.0, 65.0];
+    let rounded = |x: f32, y: f32, w: f32, h: f32, r: f32| {
+        let (qx, qy) = (x.abs() - w + r, y.abs() - h + r);
+        (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r
+    };
+    // a note's head: an egg leaning to the right
+    let head = |x: f32, y: f32, r: f32| {
+        let (sin, cos) = (-0.38f32).sin_cos();
+        let (u, v) = (x * cos + y * sin, y * cos - x * sin);
+        ((u / r).powi(2) + (v / (r * 0.74)).powi(2)).sqrt() * (r * 0.74) - r * 0.74
+    };
+    // an eighth note with its head at the origin, `k` times its size
+    let eighth = |x: f32, y: f32, k: f32| {
+        let (x, y) = (x / k, y / k);
+        let mut d = head(x, y, 14.0).min(rounded(x - 10.5, y + 28.0, 3.4, 29.0, 2.0));
+        // the flag, a stroke that thins as it falls
+        for i in 0..=24 {
+            let t = i as f32 / 24.0;
+            let o = 1.0 - t;
+            let at = |a: f32, b: f32, c: f32, e: f32| o * o * o * a + 3.0 * o * o * t * b + 3.0 * o * t * t * c + t * t * t * e;
+            let (bx, by) = (at(11.5, 13.0, 36.0, 25.0), at(-52.0, -36.0, -36.0, -12.0));
+            d = d.min(((x - bx).powi(2) + (y - by).powi(2)).sqrt() - (5.0 - 2.8 * t));
+        }
+        d * k
+    };
     let mut px = vec![0u8; (n * n * 4) as usize];
     for y in 0..n {
         for x in 0..n {
-            let p = ((x as f32 + 0.5) / s, (y as f32 + 0.5) / s);
-            // rounded square, night sky
-            let (qx, qy) = ((p.0 - 128.0).abs() - 120.0 + 60.0, (p.1 - 128.0).abs() - 120.0 + 60.0);
-            let edge = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - 60.0;
-            let mut c = mix([44.0, 48.0, 92.0], [19.0, 21.0, 38.0], p.1 / 256.0);
-            // the beam: a cone from the lamp to the floor, fading as it falls
-            let t = ((p.1 - 58.0) / 130.0).clamp(0.0, 1.0);
-            let half = 15.0 + 61.0 * t;
-            let beam = (p.0 - 128.0).abs() - half;
-            if p.1 >= 58.0 && p.1 <= 190.0 {
-                c = mix(c, amber, cover(beam) * (0.78 - 0.34 * t));
+            let (cx, cy) = ((x as f32 + 0.5) / s - span / 2.0, (y as f32 + 0.5) / s - span / 2.0);
+            let (mut c, mut alpha) = (mix(TOP, BOTTOM, (cy + 128.0) / 256.0), 0.0f32);
+            if tile {
+                alpha = cover(rounded(cx, cy, 120.0, 120.0, 60.0));
             }
-            // the pool of light on the floor
-            let (ex, ey) = ((p.0 - 128.0) / 80.0, (p.1 - 190.0) / 23.0);
-            let pool = ((ex * ex + ey * ey).sqrt() - 1.0) * 23.0;
-            c = mix(c, [255.0, 214.0, 138.0], cover(pool));
-            // the lamp
-            let (lx, ly) = ((p.0 - 128.0).abs() - 24.0 + 8.0, (p.1 - 50.0).abs() - 15.0 + 8.0);
-            let lamp = (lx.max(0.0).powi(2) + ly.max(0.0).powi(2)).sqrt() + lx.max(ly).min(0.0) - 8.0;
-            c = mix(c, [241.0, 242.0, 250.0], cover(lamp));
+            let mut paint = |col: [f32; 3], d: f32| {
+                let a = cover(d);
+                if a > 0.0 {
+                    if tile {
+                        c = mix(c, col, a);
+                    } else {
+                        let whole = a + alpha * (1.0 - a);
+                        c = mix(c, col, a / whole);
+                        alpha = whole;
+                    }
+                }
+            };
+            // the tablet, leaning a little to the left
+            let (sin, cos) = (-0.17f32).sin_cos();
+            let (dx, dy) = (cx + 23.0, cy - 5.0);
+            let (u, v) = (dx * cos + dy * sin, dy * cos - dx * sin);
+            paint(FRAME, rounded(u, v, 64.0, 90.0, 17.0));
+            paint(INK, (u * u + (v + 82.0).powi(2)).sqrt() - 2.8);
+            paint(mix(GLOW, AMBER, ((v + 76.0) / 152.0).clamp(0.0, 1.0)), rounded(u, v, 55.0, 74.0, 6.0));
+            // two notes tied together on its screen
+            let (l, r) = ((-25.0, 38.0), (20.0, 28.0));
+            let stems = rounded(u - l.0 - 12.0, v - l.1 + 33.0, 4.2, 34.0, 1.0).min(rounded(u - r.0 - 12.0, v - r.1 + 33.0, 4.2, 34.0, 1.0));
+            let beam = ((u - 9.5).abs() - 26.7).max((v + 26.0 + (u - 9.5) * 0.222).abs() - 8.6);
+            paint(INK, head(u - l.0, v - l.1, 16.5).min(head(u - r.0, v - r.1, 16.5)).min(stems).min(beam));
+            // and two on their way out
+            paint(GLOW, eighth(cx - 69.0, cy + 26.0, 0.98));
+            paint(AMBER, eighth(cx - 73.0, cy - 62.0, 0.66));
             let i = ((y * n + x) * 4) as usize;
             for k in 0..3 {
                 px[i + k] = c[k].clamp(0.0, 255.0) as u8;
             }
-            px[i + 3] = (cover(edge) * 255.0) as u8;
+            px[i + 3] = (alpha * 255.0) as u8;
         }
     }
     px
 }
-
 /// Width of the library beside the rail.
 pub const LIBRARY_W: f32 = 430.0;
 

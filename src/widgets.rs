@@ -1095,17 +1095,22 @@ pub fn draw_nav_icon(p: &egui::Painter, item: NavItem, c: Pos2, col: Color32) {
     }
 }
 
-/// The app's mark: a beam of light falling on the stage.
+/// The app's mark, the same tablet with notes as its icon.
 pub fn draw_mark(p: &egui::Painter, c: Pos2) {
-    p.add(egui::Shape::convex_polygon(
-        vec![pos2(c.x - 4.0, c.y - 15.0), pos2(c.x + 4.0, c.y - 15.0), pos2(c.x + 15.0, c.y + 11.0), pos2(c.x - 15.0, c.y + 11.0)],
-        APP_COLOR.gamma_multiply(0.35),
-        Stroke::NONE,
-    ));
-    p.add(egui::Shape::ellipse_filled(pos2(c.x, c.y + 11.0), vec2(15.0, 4.5), APP_COLOR));
-    p.rect_filled(Rect::from_center_size(pos2(c.x, c.y - 15.0), vec2(12.0, 5.0)), CornerRadius::same(2), MENUBAR_FG);
+    const SIZE: f32 = 46.0;
+    let ctx = p.ctx();
+    let n = (SIZE * ctx.pixels_per_point()).round().max(16.0) as usize;
+    let id = egui::Id::new("app mark");
+    let kept = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)).filter(|t| t.size()[0] == n);
+    let tex = kept.unwrap_or_else(|| {
+        let img = egui::ColorImage::from_rgba_unmultiplied([n, n], &crate::theme::icon_art(n as u32, 220.0));
+        let t = ctx.load_texture("app mark", img, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+        t
+    });
+    let r = Rect::from_center_size(c, egui::Vec2::splat(n as f32 / ctx.pixels_per_point()));
+    p.image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
 }
-
 /// A button of the song header, lit behind the picture in use.
 pub fn header_button(ui: &Ui, r: Rect, resp: &egui::Response, icon: Icon, active: bool) {
     let lit = anim::on(ui, resp.id.with("open"), active, anim::HOVER);

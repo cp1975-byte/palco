@@ -7,6 +7,7 @@ mod connect;
 mod extras;
 mod history;
 mod lyrics_only;
+mod manual;
 mod media;
 mod panels;
 mod autocopy;
@@ -78,6 +79,8 @@ pub(crate) enum Panel {
     PdfSet,
     /// after a backup with several sets: keep them all, or only some?
     ImportSets,
+    /// everything the app does, in chapters
+    Manual,
 }
 
 pub(crate) struct Metronome {
@@ -240,6 +243,13 @@ pub struct PalcoApp {
     shot_mode: bool,
     /// first start: the language window is open
     ask_language: bool,
+    /// First start, after the language: read the manual now?
+    ask_manual: bool,
+    /// The manual: the open chapter (None: the list) and what is searched.
+    manual_chapter: Option<usize>,
+    manual_search: String,
+    /// A chapter was just opened: show it from its top.
+    manual_top: bool,
     chord_lookup: String,
     tone: Option<crate::audio::ToneOut>,
     tone_on: bool,
@@ -584,6 +594,10 @@ impl PalcoApp {
             tuner_flats: false,
             shot_mode: shot,
             ask_language: false,
+            ask_manual: false,
+            manual_chapter: None,
+            manual_search: String::new(),
+            manual_top: false,
             chord_lookup: String::new(),
             tone: None,
             tone_on: false,
@@ -637,8 +651,14 @@ impl PalcoApp {
             }
         }
         app.ask_language = !shot && !app.lib.settings.language_chosen;
+        app.ask_manual = !shot && app.lib.settings.ask_manual;
         match launch.open.as_deref() {
             Some("language") => app.ask_language = true,
+            Some("askmanual") => app.ask_manual = true,
+            Some(o) if o.starts_with("manual") => {
+                app.open_manual();
+                app.manual_chapter = o.strip_prefix("manual:").and_then(|n| n.parse().ok());
+            }
             Some("songs") => app.songs_open = true,
             Some("sets") => {
                 app.songs_open = true;
@@ -3817,12 +3837,16 @@ impl PalcoApp {
             ctx.memory_mut(|m| m.close_popup());
         } else if self.alert.is_some() {
             self.alert = None;
+        } else if self.ask_manual && !self.ask_language {
+            self.manual_answered();
         } else if self.key_pick.is_some() {
             self.key_pick = None;
         } else if self.view_menu.is_some() || self.zoom_menu.is_some() || self.tempo_menu.is_some() {
             self.tempo_menu = None;
             self.view_menu = None;
             self.zoom_menu = None;
+        } else if self.manual_back() {
+            // one step back inside the manual
         } else if let Some(panel) = self.panel {
             if panel == Panel::Editor {
                 self.save_editor(now);
@@ -3886,7 +3910,7 @@ impl PalcoApp {
             }
         }
         if ctx.wants_keyboard_input() || self.panel.is_some() {
-            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) && !self.manual_back() {
                 self.panel = None;
             }
             return;
@@ -4222,12 +4246,17 @@ impl eframe::App for PalcoApp {
                             self.lib.settings.language_chosen = true;
                             crate::i18n::set_language(i);
                             self.ask_language = false;
+                            self.ask_manual = true;
+                            self.lib.settings.ask_manual = true;
                             self.dirty = true;
                         }
                         ui.add_space(4.0);
                     }
                 });
             });
+        }
+        if self.ask_manual && !self.ask_language {
+            self.ask_manual_question(ctx);
         }
         if let Some(msg) = self.alert.clone() {
             egui::Modal::new(egui::Id::new("palco-alert")).show(ctx, |ui| {

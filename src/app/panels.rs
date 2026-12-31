@@ -72,6 +72,7 @@ impl PalcoApp {
             Panel::PdfSet => tr("Criar alinhamento"),
             Panel::ImportSets => tr("Alinhamentos do ficheiro"),
             Panel::LyricsOnly => tr("Só a letra"),
+            Panel::Manual => self.manual_title(),
         };
         let done = modal_frame(ctx, title, |ui| match panel {
             Panel::Share => self.share_panel(ui, now),
@@ -106,6 +107,7 @@ impl PalcoApp {
             Panel::Flow => self.flow_panel(ui, now),
             Panel::Restore => self.restore_panel(ui, now),
             Panel::WebImport => self.web_panel(ui, now),
+            Panel::Manual => self.manual_panel(ui),
             Panel::About => {
                 ui.label(RichText::new("Palco").size(26.0).strong());
                 ui.label(RichText::new(crate::tf!("Versão {v}", v = env!("CARGO_PKG_VERSION"))).size(15.0).color(DARK_LABEL));
@@ -607,6 +609,12 @@ impl PalcoApp {
             crate::i18n::set_language(lang);
             self.dirty = true;
         }
+        ui.add_space(8.0);
+        card(ui, |ui| {
+            if option_row(ui, Icon::Info, APP_COLOR, tr("Manual"), tr("Tudo o que o Palco faz, explicado por capítulos"), "›").clicked() {
+                self.open_manual();
+            }
+        });
         group_label(ui, tr("Ecrã"));
         card(ui, |ui| {
             let s = &mut self.lib.settings;

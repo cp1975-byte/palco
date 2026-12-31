@@ -90,6 +90,12 @@ fn lookup(pt: &str, lang: usize) -> Option<&'static str> {
     table().get(pt).map(|t| t[col]).filter(|t| !t.is_empty())
 }
 
+/// Is this Portuguese text in the table?
+#[cfg(test)]
+pub(crate) fn known(pt: &str) -> bool {
+    table().contains_key(pt)
+}
+
 /// The text in the chosen language (or as written, when there is no translation).
 pub fn tr(pt: &str) -> &str {
     lookup(pt, language()).unwrap_or(pt)
@@ -216,6 +222,9 @@ mod tests {
     #[test]
     fn every_symbol_can_be_drawn() {
         let mut used: std::collections::BTreeSet<char> = TABLE.lines().filter(|l| !l.starts_with('#')).flat_map(str::chars).collect();
+        for manual in [include_str!("i18n/manual.pt.txt"), include_str!("i18n/manual.en.txt"), include_str!("i18n/manual.fr.txt"), include_str!("i18n/manual.es.txt")] {
+            used.extend(manual.chars());
+        }
         let mut dirs = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
         while let Some(d) = dirs.pop() {
             for e in std::fs::read_dir(d).unwrap().flatten() {
