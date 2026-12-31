@@ -25,6 +25,11 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.11.0
+
+- **Calendário: com quem toca**: cada data do calendário pode agora dizer a banda ou o artista. Escolha um nome das suas bandas e artistas ou escreva outro, e os alinhamentos dessa banda aparecem primeiro.
+- **Editor de acordes**: editar uma passagem entre parênteses, como `( F# G# A# )`, mesmo por cima da letra deixa-a na sua própria linha, tal como foi escrita, em vez de pôr os acordes no meio das palavras.
+
 ### 0.10.0
 
 - **Calendário**: atuações, ensaios e outras datas, cada tipo com o seu ícone, com a hora, o local, notas e o alinhamento a tocar ligado à data. Tem o seu próprio botão na barra de baixo.

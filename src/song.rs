@@ -1173,6 +1173,18 @@ pub fn is_editor_chord_line(line: &str) -> bool {
 pub struct AboveUnit {
     pub above: Vec<String>,
     pub inline: String,
+    hint: Hint,
+}
+
+/// What the view cannot show about a chord line, kept while it is edited.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Hint {
+    /// chords the song has on a line of their own, right over words that are
+    /// not theirs, as in "( F# G# A# )"
+    alone: bool,
+    /// chords shown further along than their letter because they did not fit:
+    /// (where the view shows it, its letter)
+    crowded: Vec<(usize, usize)>,
 }
 
 /// Would the "chords above" view read this line as words under a chord line?
@@ -1187,9 +1199,14 @@ pub fn above_units(text: &str) -> Vec<AboveUnit> {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut out = Vec::new();
     for (k, l) in lines.iter().enumerate() {
-        let one = |s: String| AboveUnit { above: vec![s], inline: l.to_string() };
+        let one = |s: String| AboveUnit { above: vec![s], inline: l.to_string(), hint: Hint::default() };
         if !l.contains('[') || is_section_label(l) {
-            out.push(one(l.to_string()));
+            let mut u = one(l.to_string());
+            // "( F# G# A# )" is a passage played there; chords without the
+            // ( ) around them are taken as the chords of those words
+            let passage = l.trim().starts_with('(') && l.trim().ends_with(')');
+            u.hint.alone = passage && !l.contains('[') && is_editor_chord_line(l) && lines.get(k + 1).is_some_and(|n| takes_chords(n));
+            out.push(u);
             continue;
         }
         let mut words = String::new();
@@ -1219,9 +1236,13 @@ pub fn above_units(text: &str) -> Vec<AboveUnit> {
         let last = at.last().map_or(0, |c| c.0);
         let run = at.len() > 1 && words.chars().take(last).all(char::is_whitespace);
         let mut chords = String::new();
+        let mut hint = Hint::default();
         for (i, c) in at {
             let n = chords.chars().count();
             let col = if n == 0 { i } else { i.max(n + 1) };
+            if col != i {
+                hint.crowded.push((col, i));
+            }
             chords += &" ".repeat(col - n);
             chords += &c;
         }
@@ -1232,13 +1253,13 @@ pub fn above_units(text: &str) -> Vec<AboveUnit> {
             out.push(one(l.to_string()));
             continue;
         }
-        if run && back_units(&[&chords, &words])[0].inline != l.trim_end() {
+        if run && back_units(&[&chords, &words], &[])[0].inline != l.trim_end() {
             // a run of chords with no room for them before the words: above,
             // they would land on letters of words they do not belong to
             out.push(one(l.to_string()));
             continue;
         }
-        out.push(AboveUnit { above: vec![chords, words], inline: l.to_string() });
+        out.push(AboveUnit { above: vec![chords, words], inline: l.to_string(), hint });
     }
     out
 }
@@ -1257,14 +1278,21 @@ pub fn inline_to_chords_above(text: &str) -> String {
 
 /// Back from the "chords above" view: a chord line over a line of words
 /// puts each chord into the words at its letter; a chord line alone gets
-/// its chords in brackets (a count like "x4" stays as it is).
-fn back_units(lines: &[&str]) -> Vec<AboveUnit> {
+/// its chords in brackets (a count like "x4" stays as it is). `hints` has what
+/// is known of each line from before (nothing, for a text read for the first time).
+fn back_units(lines: &[&str], hints: &[Hint]) -> Vec<AboveUnit> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < lines.len() {
         let l = lines[i];
-        if !is_editor_chord_line(l) || l.contains('[') {
-            out.push(AboveUnit { above: vec![l.to_string()], inline: l.to_string() });
+        let next = lines.get(i + 1).copied().unwrap_or("");
+        let mut hint = hints.get(i).cloned().unwrap_or_default();
+        hint.alone &= !l.trim().is_empty();
+        let chords = is_editor_chord_line(l) && !l.contains('[');
+        // a chord half typed ("Cma") is not a chord line for a moment: what is
+        // known of the line stays
+        if !chords || (hint.alone && takes_chords(next)) {
+            out.push(AboveUnit { above: vec![l.to_string()], inline: l.to_string(), hint });
             i += 1;
             continue;
         }
@@ -1285,8 +1313,15 @@ fn back_units(lines: &[&str]) -> Vec<AboveUnit> {
             }
             toks.push((start, w));
         }
-        let next = lines.get(i + 1).copied().unwrap_or("");
         if takes_chords(next) {
+            // the chords that did not fit go back to their own letters
+            hint.crowded.retain(|(col, _)| toks.iter().any(|t| t.0 == *col));
+            let mut least = 0;
+            for t in &mut toks {
+                let at = hint.crowded.iter().find(|(col, _)| *col == t.0).map_or(t.0, |c| c.1);
+                least = at.max(least);
+                t.0 = least;
+            }
             // "(Am F)": the brackets are not part of the chords
             let toks: Vec<(usize, String)> = toks.into_iter().flat_map(|(at, w)| {
                 if w.len() < 2 || is_repeat_word(&w) {
@@ -1327,7 +1362,7 @@ fn back_units(lines: &[&str]) -> Vec<AboveUnit> {
                 res.push_str(&format!("[{}]", toks[ti].1));
                 ti += 1;
             }
-            out.push(AboveUnit { above: vec![l.to_string(), next.to_string()], inline: res.trim_end().to_string() });
+            out.push(AboveUnit { above: vec![l.to_string(), next.to_string()], inline: res.trim_end().to_string(), hint });
             i += 2;
         } else {
             // the line as typed, each chord in brackets
@@ -1343,7 +1378,7 @@ fn back_units(lines: &[&str]) -> Vec<AboveUnit> {
                 }
                 j = start + w.chars().count();
             }
-            out.push(AboveUnit { above: vec![l.to_string()], inline: res.trim_end().to_string() });
+            out.push(AboveUnit { above: vec![l.to_string()], inline: res.trim_end().to_string(), hint });
             i += 1;
         }
     }
@@ -1352,7 +1387,7 @@ fn back_units(lines: &[&str]) -> Vec<AboveUnit> {
 
 pub fn chords_above_to_inline(text: &str) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
-    inline_text(&back_units(&lines))
+    inline_text(&back_units(&lines, &[]))
 }
 
 /// Typing a chord into a chord line of the view takes the spaces after it,
@@ -1412,7 +1447,7 @@ pub fn edit_above_units(units: &mut Vec<AboveUnit>, new_text: &str) {
         }
     }
     if old.is_empty() {
-        *units = back_units(&new);
+        *units = back_units(&new, &[]);
         return;
     }
     let p = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
@@ -1428,7 +1463,13 @@ pub fn edit_above_units(units: &mut Vec<AboveUnit>, new_text: &str) {
     let a = first_line[ua];
     let b = first_line[ub] + units[ub].above.len();
     let end = b + new.len() - old.len();
-    let mut made = back_units(&new[a..end]);
+    // what is known of each line goes with it: before the change, after it,
+    // and on the line being typed when none was added or taken out
+    let hints: Vec<Hint> = (a..end).map(|n| {
+        let o = if n < p || new.len() == old.len() { n } else if n + s >= new.len() { n + old.len() - new.len() } else { return Hint::default() };
+        if first_line[unit_of[o]] == o { units[unit_of[o]].hint.clone() } else { Hint::default() }
+    }).collect();
+    let mut made = back_units(&new[a..end], &hints);
     // lines read again but not changed keep their text exactly
     let was = &units[ua..=ub];
     let mut i = 0;
@@ -1889,7 +1930,23 @@ mod tests {
         let mut t = old.replacen("that", "thatt", 1);
         keep_chords_in_place(&old, &mut t);
         assert_eq!(t, old.replacen("that", "thatt", 1));
+        // chords on a line of their own over words stay there, as typed,
+        // whether that line or the words are edited
+        let song = "T\nA\n\nVerse:\n( F# G# A# )\nwords here\n[C]la la\n";
+        assert_eq!(typed(song, &[("words here", "words there")]), song.replace("here", "there"));
+        assert_eq!(typed(song, &[("A# )", "A# Cma )"), ("Cma )", "Cmaj7 )")]), song.replace("A# )", "A# Cmaj7 )"));
+        assert_eq!(typed(song, &[("Verse:\n", "Verse:\n\n")]), song.replace("Verse:\n", "Verse:\n\n"));
+        // without the ( ) they are the chords of the words
+        assert_eq!(typed("D    C\nwords here\n", &[("here", "there")]), "[D]words[C] there\n");
+        // taken out and typed again, they are a new line of chords
+        assert_eq!(typed(song, &[("( F# G# A# )\n", "\n"), ("Verse:\n", "Verse:\nD")]), song.replace("( F# G# A# )\nwords", "[D]words"));
+        // chords too close to be shown each over its letter keep their letters
+        let close = "[G][D]Two [Am]I [F]am\n";
+        assert_eq!(typed(close, &[("Two", "Too")]), close.replace("Two", "Too"));
+        assert_eq!(typed(close, &[("G D", "G E")]), close.replace("[D]", "[E]"));
+        assert_eq!(typed(close, &[("F\n", "F Cma\n"), ("Cma", "C")]), "[G][D]Two [Am]I [F]am [C]\n");
         // undoing every edit gives the song back
+        let song = "T\nA\n\nVerse:\n[G][D]Two chords on one letter\nplain words\n( Am F )\nno chords here\n";
         let mut units = above_units(song);
         let start = above_text(&units);
         edit_above_units(&mut units, &start.replace("plain", "plane"));
@@ -1928,12 +1985,13 @@ mod tests {
     fn editor_chords_above_library() {
         let path = std::env::var("PALCO_LIBRARY").expect("PALCO_LIBRARY");
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let (mut n, mut bad, mut lines, mut moved) = (0, 0, 0, 0);
+        let (mut n, mut bad, mut lines, mut moved, mut plain) = (0, 0, 0, 0, 0);
         for s in v["songs"].as_array().unwrap() {
             let t = s["text"].as_str().unwrap_or("");
             n += 1;
             lines += t.lines().count();
             let units = above_units(t);
+            plain += units.iter().filter(|u| u.hint.alone).count();
             // unchanged view keeps the text; read whole again it should too
             assert_eq!(inline_text(&units), t);
             let back = chords_above_to_inline(&above_text(&units));
@@ -1963,9 +2021,13 @@ mod tests {
             assert_eq!(all(&after), all(t), "song {n}");
             if after != t {
                 moved += 1;
+                if let Some((a, b)) = after.split('\n').zip(t.split('\n')).find(|(a, b)| a != b) {
+                    println!("{} letters became {}", b.len(), a.len());
+                }
             }
         }
         println!("{n} songs, {lines} lines, {bad} read back differently when read whole");
+        println!("{plain} passages in ( ) over words");
         println!("{moved} songs written differently after an edit on every line");
     }
 

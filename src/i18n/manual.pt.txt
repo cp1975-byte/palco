@@ -150,7 +150,7 @@ Em cada música do alinhamento, [Tom neste alinhamento] muda o tom sem mexer na 
 ## Notas e partilha
 Em [Notas e partilha] põe a data e notas, fixa o alinhamento no topo, copia a lista, guarda-a em texto, duplica-a ou usa [Enviar pacote (com as músicas)], um ficheiro que outro Palco abre com tudo lá dentro.
 ## Marcar no calendário
-Abra [Calendário], toque no dia e em [+ Marcar neste dia]. Escolha a etiqueta (concerto, ensaio, festa…), a hora, o local e o alinhamento; em [Novo alinhamento] cria logo a lista desse dia.
+Abra [Calendário], toque no dia e em [+ Marcar neste dia]. Escolha a etiqueta (concerto, ensaio, festa…), a hora, o local e o alinhamento; em [Novo alinhamento] cria logo a lista desse dia. Em [Banda / artista] diz com quem vai tocar: escolha um nome da lista ou escreva outro. Os alinhamentos dessa banda passam a aparecer primeiro.
 ## Tocar a partir do calendário
 Ao tocar num dia vê o que está marcado e as músicas por ordem, com o tom. Toque em [Tocar] para começar do princípio, ou numa música para começar nela. Para mudar ou apagar, toque no nome do evento.
 

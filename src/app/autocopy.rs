@@ -359,4 +359,29 @@ mod tests {
         assert_eq!(dropbox_folder(info).unwrap(), PathBuf::from(r"C:\Users\x\Dropbox"));
         assert!(dropbox_folder("{}").is_none());
     }
+
+    /// The real folder of a cloud on this computer: a copy goes in, is replaced, is read
+    /// back and is taken out again, in a folder of its own.
+    /// PALCO_CLOUD="Dropbox"
+    #[test]
+    #[ignore]
+    fn real_cloud_folder() {
+        let want = std::env::var("PALCO_CLOUD").unwrap();
+        let found = cloud_folders();
+        println!("found: {:?}", found.iter().map(|(n, _)| n).collect::<Vec<_>>());
+        let root = found.into_iter().find(|(n, _)| *n == want).expect("not on this computer").1;
+        let dir = root.join(format!("Palco-teste-{}", std::process::id()));
+        assert!(!dir.exists());
+        let mut lib = Library::default();
+        lib.add_song("Música de teste\n\n[C]la\n".into());
+        let file = write_copy(&lib, &dir).unwrap();
+        lib.add_song("Outra\n\n[G]la\n".into());
+        let again = write_copy(&lib, &dir);
+        let back = std::fs::read(&file).ok().and_then(|b| unpack_backup(&b, &std::env::temp_dir().join("palco-cloud-back")));
+        let files = std::fs::read_dir(&dir).unwrap().count();
+        std::fs::remove_file(&file).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("palco-cloud-back"));
+        assert_eq!((again.unwrap(), files, back.unwrap().songs.len()), (file, 1, 2));
+    }
 }

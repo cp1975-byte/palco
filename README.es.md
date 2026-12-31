@@ -25,6 +25,11 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.11.0
+
+- **Calendario: con quién toca**: cada fecha del calendario puede decir ahora la banda o el artista. Elija un nombre de sus bandas y artistas o escriba otro, y los repertorios de esa banda aparecen primero.
+- **Editor de acordes**: editar un pasaje entre paréntesis, como `( F# G# A# )`, justo encima de la letra lo deja en su propia línea, tal como se escribió, en vez de poner los acordes en medio de las palabras.
+
 ### 0.10.0
 
 - **Calendario**: actuaciones, ensayos y otras fechas, cada tipo con su icono, con la hora, el lugar, notas y el repertorio que se va a tocar. Tiene su propio botón en la barra inferior.

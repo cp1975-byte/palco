@@ -25,6 +25,11 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.11.0
+
+- **Calendar: who you play with**: each date in the calendar can now say the band or artist. Pick a name from your bands and artists or type another, and that band's sets are listed first.
+- **Chord editor**: editing a passage in brackets such as `( F# G# A# )` that stands right over words keeps it on its own line, as written, instead of putting its chords in the middle of the words.
+
 ### 0.10.0
 
 - **Calendar**: gigs, rehearsals and other dates, each kind with its own icon, with the time, the place, notes and the set to play linked to it. It has its own button in the bottom bar.

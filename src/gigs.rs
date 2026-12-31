@@ -71,6 +71,8 @@ pub struct Gig {
     /// "HH:MM", or empty when no time was given.
     pub time: String,
     pub place: String,
+    /// The band or artist to play with, or empty.
+    pub band: String,
     pub kind: GigKind,
     /// Name of the set to play.
     pub set: Option<String>,
@@ -174,6 +176,36 @@ impl Library {
     pub fn set_named(&self, name: &str) -> Option<usize> {
         self.sets.iter().position(|s| !s.folder && s.name == name)
     }
+
+    /// Who an event may be with: the folders and the names already in the
+    /// calendar first, then the artists of the songs. Each name once.
+    pub fn gig_bands(&self) -> Vec<String> {
+        let mut own: Vec<String> = self.sets.iter().filter(|s| s.folder).map(|s| &s.name).chain(self.gigs.iter().map(|g| &g.band)).map(|n| n.trim().to_string()).collect();
+        own.sort_by_key(|n| n.to_lowercase());
+        let mut seen = std::collections::HashSet::new();
+        own.into_iter().chain(self.groups().artists.into_iter().map(|a| a.0)).filter(|n| !n.is_empty() && seen.insert(n.to_lowercase())).collect()
+    }
+
+    /// The sets an event with `band` may have, that band's first. The first set
+    /// of each part comes with the part's heading ("" is no band).
+    pub fn gig_sets(&self, band: &str, split: bool) -> Vec<(Option<String>, String)> {
+        let all: Vec<usize> = (0..self.sets.len()).filter(|i| !self.sets[*i].folder).collect();
+        let mut parts = if split || !band.is_empty() { self.sets_by_band() } else { Vec::new() };
+        let mine = parts.iter().position(|(b, _)| !band.is_empty() && b.to_lowercase() == band.to_lowercase());
+        if let Some(i) = mine {
+            parts[..=i].rotate_right(1);
+        }
+        if !split {
+            if mine.is_none() {
+                return all.into_iter().map(|i| (None, self.sets[i].name.clone())).collect();
+            }
+            parts.truncate(1);
+            let rest = all.into_iter().filter(|i| !parts[0].1.contains(i)).collect();
+            parts.push((crate::i18n::tr("Outros alinhamentos").into(), rest));
+        }
+        let heads = parts.into_iter().flat_map(|(b, of)| of.into_iter().enumerate().map(move |(k, i)| ((k == 0).then(|| b.clone()), i)));
+        heads.map(|(b, i)| (b, self.sets[i].name.clone())).collect()
+    }
 }
 
 #[cfg(test)]
@@ -243,6 +275,37 @@ mod tests {
         assert_eq!(lib.gigs[0].set.as_deref(), Some("Verão 2027"));
         lib.remove_set(0);
         assert_eq!(lib.gigs[0].set, None);
+    }
+
+    #[test]
+    fn the_band_of_an_event() {
+        let mut lib = Library::default();
+        let a = lib.add_song("{title: A}\n{artist: Xutos}\nla".into());
+        let b = lib.add_song("{title: B}\n{artist: os quatro}\nla".into());
+        let mut folder = SongSet::new_folder("Os Quatro");
+        folder.songs = vec![a];
+        lib.sets.push(folder);
+        for (n, songs, parent) in [("Zero", vec![], None), ("Baile", vec![a], Some("Os Quatro")), ("Rock", vec![b], Some("Xutos"))] {
+            lib.sets.push(SongSet { name: n.into(), songs, parent: parent.map(Into::into), ..Default::default() });
+        }
+        lib.put_gig(Gig { band: "Trio Novo".into(), ..Default::default() });
+        lib.put_gig(Gig { band: "os quatro".into(), ..Default::default() });
+        // each once, whatever the capitals
+        assert_eq!(lib.gig_bands(), ["Os Quatro", "Trio Novo", "Xutos"]);
+
+        let names = |band: &str, split| lib.gig_sets(band, split).into_iter().map(|(h, n)| format!("{}{n}", h.map(|h| format!("[{h}]")).unwrap_or_default())).collect::<Vec<_>>();
+        assert_eq!(names("", false), ["Zero", "Baile", "Rock"]);
+        assert_eq!(names("Trio Novo", false), ["Zero", "Baile", "Rock"]);
+        let others = format!("[{}]Zero", crate::i18n::tr("Outros alinhamentos"));
+        assert_eq!(names("xutos", false), ["[Xutos]Rock", &others, "Baile"]);
+        assert_eq!(names("xutos", true), ["[Xutos]Rock", "[Os Quatro]Baile", "[]Zero"]);
+
+        // a renamed folder takes its events along
+        lib.rename_set(0, "Os Cinco".into());
+        assert_eq!(lib.gigs[1].band, "Os Cinco");
+        assert_eq!(lib.gigs[0].band, "Trio Novo");
+        // and what an older version wrote has no band
+        assert_eq!(serde_json::from_str::<Gig>(r#"{"uid":"a","title":"Festa"}"#).unwrap().band, "");
     }
 
     #[test]

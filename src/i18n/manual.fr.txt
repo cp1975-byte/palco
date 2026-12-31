@@ -150,7 +150,7 @@ Pour chaque chanson de la setlist, [Tom neste alinhamento] change la tonalité s
 ## Notes et partage
 Dans [Notas e partilha], vous mettez la date et des notes, épinglez la setlist en haut, copiez la liste, l'enregistrez en texte, la dupliquez ou utilisez [Enviar pacote (com as músicas)], un fichier qu'un autre Palco ouvre avec tout dedans.
 ## Ajouter au calendrier
-Ouvrez [Calendário], touchez le jour puis [+ Marcar neste dia]. Choisissez l'étiquette (concert, répétition, fête…), l'heure, le lieu et la setlist ; [Novo alinhamento] crée tout de suite la liste de ce jour.
+Ouvrez [Calendário], touchez le jour puis [+ Marcar neste dia]. Choisissez l'étiquette (concert, répétition, fête…), l'heure, le lieu et la setlist ; [Novo alinhamento] crée tout de suite la liste de ce jour. Dans [Banda / artista], indiquez avec qui vous jouez : choisissez un nom dans la liste ou écrivez-en un autre. Les setlists de ce groupe apparaissent alors en premier.
 ## Jouer depuis le calendrier
 Touchez un jour pour voir ce qui est prévu et ses chansons dans l'ordre, avec leur tonalité. Touchez [Tocar] pour commencer du début, ou une chanson pour commencer par elle. Pour modifier ou supprimer un événement, touchez son nom.
 

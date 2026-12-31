@@ -495,6 +495,9 @@ impl Library {
                     s.parent = Some(name.clone());
                 }
             }
+            for g in self.gigs.iter_mut().filter(|g| g.band.to_lowercase() == old.to_lowercase()) {
+                g.band = name.clone();
+            }
         } else {
             for g in self.gigs.iter_mut().filter(|g| g.set.as_deref() == Some(old.as_str())) {
                 g.set = Some(name.clone());
@@ -1066,6 +1069,7 @@ impl Library {
             title: tr("Ensaio de domingo").into(),
             date: "2027-01-10".into(),
             time: "10:00".into(),
+            band: tr("Banda Exemplo").into(),
             kind: crate::gigs::GigKind::Rehearsal,
             set: Some(tr("Ensaio de domingo").into()),
             ..Default::default()

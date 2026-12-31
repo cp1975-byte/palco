@@ -24,6 +24,10 @@ struct Draft {
     was: Gig,
     /// Make a set for it when it is saved.
     new_set: bool,
+    /// The bands to choose from, while that list is open.
+    bands: Option<Vec<String>>,
+    /// The name was typed, so the list shows only the ones like it.
+    typed: bool,
     sets_open: bool,
     days_open: bool,
     month: NaiveDate,
@@ -53,7 +57,7 @@ impl CalState {
 impl Draft {
     fn new(gig: Gig, today: NaiveDate) -> Self {
         let month = gigs::month_step(gigs::parse(&gig.date).unwrap_or(today), 0);
-        Draft { was: gig.clone(), gig, new_set: false, sets_open: false, days_open: false, month, bad_time: false, ask_delete: false }
+        Draft { was: gig.clone(), gig, new_set: false, bands: None, typed: false, sets_open: false, days_open: false, month, bad_time: false, ask_delete: false }
     }
 }
 
@@ -104,9 +108,17 @@ fn gig_title(g: &Gig) -> String {
         g.title.trim().to_string()
     } else if let Some(s) = &g.set {
         s.clone()
+    } else if !g.band.trim().is_empty() {
+        g.band.trim().to_string()
     } else {
         kind_name(g.kind).to_string()
     }
+}
+
+/// The event's band, unless its name says it already.
+fn gig_band(g: &Gig) -> Option<&str> {
+    let b = g.band.trim();
+    (!b.is_empty() && gig_title(g).to_lowercase() != b.to_lowercase()).then_some(b)
 }
 
 /// Text on one line, cut with "…" when it is wider than `width`.
@@ -233,7 +245,8 @@ impl PalcoApp {
 
     pub(super) fn calendar_size(&self, screen: egui::Vec2) -> egui::Vec2 {
         if self.calendar.edit.is_some() {
-            vec2(620.0, 640.0)
+            // tall enough for the buttons to show with both lists closed
+            vec2(620.0, 700.0)
         } else if screen.x < screen.y {
             // held upright, the month and the day are one above the other
             vec2(1160.0, 1240.0)
@@ -478,7 +491,11 @@ impl PalcoApp {
             ui.painter().rect_filled(r.shrink2(vec2(0.0, 1.5)), CornerRadius::same(5), anim::mix(LIST_ROW, SEGMENTED_TRACK, anim::hover(ui, &resp)));
             draw_kind_icon(ui.painter(), g.kind, pos2(r.left() + 22.0, r.center().y), 20.0, kind_color(g.kind));
             let w = r.width() - 54.0;
-            let t = line(ui, &gig_title(g), FontId::proportional(15.0), LIST_TEXT, w);
+            let name = match gig_band(g) {
+                Some(b) => format!("{} · {b}", gig_title(g)),
+                None => gig_title(g),
+            };
+            let t = line(ui, &name, FontId::proportional(15.0), LIST_TEXT, w);
             put(ui, t, pos2(r.left() + 44.0, r.center().y - 9.5));
             let when = if g.time.is_empty() { day_name(d) } else { format!("{} · {}", day_name(d), g.time) };
             let t = line(ui, &when, FontId::proportional(12.5), LIST_SUB, w);
@@ -495,13 +512,18 @@ impl PalcoApp {
             // the whole top opens the form
             let mut about = vec![kind_name(g.kind).to_string()];
             about.extend([g.time.trim(), g.place.trim()].into_iter().filter(|s| !s.is_empty()).map(String::from));
-            let (r, resp) = ui.allocate_exact_size(vec2(w, 46.0), Sense::click());
+            let band = gig_band(g);
+            let (r, resp) = ui.allocate_exact_size(vec2(w, if band.is_some() { 66.0 } else { 46.0 }), Sense::click());
             let over = anim::hover(ui, &resp);
             draw_kind_icon(ui.painter(), g.kind, pos2(r.left() + 14.0, r.center().y), 26.0, kind_color(g.kind));
             let t = line(ui, &gig_title(g), bold(17.0), LIST_TEXT, w - 74.0);
-            put(ui, t, pos2(r.left() + 38.0, r.center().y - 10.5));
+            put(ui, t, pos2(r.left() + 38.0, r.top() + 12.5));
+            if let Some(b) = band {
+                let t = line(ui, b, FontId::proportional(14.5), SECONDARY, w - 74.0);
+                put(ui, t, pos2(r.left() + 38.0, r.top() + 33.5));
+            }
             let t = line(ui, &about.join(" · "), FontId::proportional(13.5), LIST_SUB, w - 74.0);
-            put(ui, t, pos2(r.left() + 38.0, r.center().y + 11.5));
+            put(ui, t, pos2(r.left() + 38.0, r.bottom() - 11.5));
             draw_icon(ui.painter(), Icon::Edit, pos2(r.right() - 14.0, r.center().y), anim::mix(SEARCH_FG, APP_COLOR, over));
             if resp.on_hover_text(tr("Editar evento")).clicked() {
                 acts.push(Act::Edit(g.clone()));
@@ -571,20 +593,9 @@ impl PalcoApp {
     }
 
     fn calendar_form(&mut self, ui: &mut Ui, now: f64) {
-        let split = self.lib.settings.sets_by_band;
-        let by_band: Vec<(String, Vec<usize>)> = if split && self.calendar.edit.as_ref().is_some_and(|d| d.sets_open) {
-            self.lib.sets_by_band()
-        } else {
-            vec![(String::new(), (0..self.lib.sets.len()).filter(|i| !self.lib.sets[*i].folder).collect())]
-        };
-        // each set with, on the first of a band, the band's name
-        let sets: Vec<(Option<String>, String)> = by_band
-            .into_iter()
-            .flat_map(|(b, of)| of.into_iter().enumerate().map(move |(k, i)| ((split && k == 0).then(|| b.clone()), i)))
-            .map(|(b, i)| (b, self.lib.sets[i].name.clone()))
-            .collect();
         let today = self.calendar.today;
         let Some(d) = &mut self.calendar.edit else { return };
+        let lib = &self.lib;
         ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
@@ -633,7 +644,33 @@ impl PalcoApp {
         }
 
         ui.add_space(8.0);
-        let linked = d.gig.set.clone().filter(|n| sets.iter().any(|s| &s.1 == n));
+        let band = d.gig.band.trim();
+        if menu_row(ui, tr("Banda / artista"), if band.is_empty() { tr("Nenhum") } else { band }).clicked() {
+            d.bands = if d.bands.is_some() { None } else { Some(lib.gig_bands()) };
+            d.typed = false;
+        }
+        if let Some(bands) = &d.bands {
+            let mut done = false;
+            ui.add_space(2.0);
+            if ui.add(field(&mut d.gig.band).hint_text(tr("Procurar ou escrever outro nome")).desired_width(f32::INFINITY)).changed() {
+                d.typed = true;
+            }
+            let now = d.gig.band.trim().to_lowercase();
+            if !d.typed && pick_row(ui, tr("Nenhum"), now.is_empty()) {
+                (d.gig.band, done) = (String::new(), true);
+            }
+            ScrollArea::vertical().id_salt("bands").max_height(260.0).show(ui, |ui| {
+                for b in bands.iter().filter(|b| !d.typed || b.to_lowercase().contains(&now)) {
+                    if pick_row(ui, b, b.to_lowercase() == now) {
+                        (d.gig.band, done) = (b.clone(), true);
+                    }
+                }
+            });
+            if done {
+                d.bands = None;
+            }
+        }
+        let linked = d.gig.set.clone().filter(|n| lib.set_named(n).is_some());
         let value = if d.new_set { tr("Novo alinhamento").to_string() } else { linked.clone().unwrap_or_else(|| tr("Nenhum").into()) };
         if menu_row(ui, tr("Alinhamento"), &value).clicked() {
             d.sets_open = !d.sets_open;
@@ -647,7 +684,8 @@ impl PalcoApp {
                 (d.gig.set, d.new_set, done) = (None, true, true);
             }
             ScrollArea::vertical().id_salt("sets").max_height(260.0).show(ui, |ui| {
-                for (band, n) in &sets {
+                // the ones of the event's band first
+                for (band, n) in &lib.gig_sets(d.gig.band.trim(), lib.settings.sets_by_band) {
                     if let Some(b) = band {
                         field_label(ui, super::band_name(b));
                     }
@@ -714,11 +752,17 @@ impl PalcoApp {
         gig.time = time;
         gig.title = gig.title.trim().to_string();
         gig.place = gig.place.trim().to_string();
+        // written as the library has it, whatever the capitals typed
+        let band = gig.band.trim().to_string();
+        gig.band = if band == d.was.band { band } else { self.lib.gig_bands().into_iter().find(|b| b.to_lowercase() == band.to_lowercase()).unwrap_or(band) };
         let day = gigs::parse(&gig.date).unwrap_or(self.calendar.today);
         if d.new_set {
             let name = if gig.title.is_empty() { format!("{} {}", kind_name(gig.kind), gig.date) } else { gig.title.clone() };
             let si = self.lib.push_set(&name, false, Vec::new());
             gig.set = Some(self.lib.sets[si].name.clone());
+            if self.lib.sets.iter().any(|s| s.folder && s.name == gig.band) {
+                self.lib.sets[si].parent = Some(gig.band.clone());
+            }
         }
         // a set with a date of its own follows the event it was shown as
         if let Some(si) = d.was.set.as_deref().and_then(|n| self.lib.set_named(n)) {

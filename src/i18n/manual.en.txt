@@ -150,7 +150,7 @@ On each song of the set, [Tom neste alinhamento] changes the key without touchin
 ## Notes and sharing
 In [Notas e partilha] you set the date and notes, pin the set to the top, copy the list, save it as text, duplicate it or use [Enviar pacote (com as músicas)], a file that another Palco opens with everything inside.
 ## Adding to the calendar
-Open [Calendário], tap the day and then [+ Marcar neste dia]. Choose the tag (concert, rehearsal, party…), the time, the place and the set; [Novo alinhamento] makes the list for that day right away.
+Open [Calendário], tap the day and then [+ Marcar neste dia]. Choose the tag (concert, rehearsal, party…), the time, the place and the set; [Novo alinhamento] makes the list for that day right away. In [Banda / artista] you say who you are playing with: pick a name from the list or type another. That band's sets are then listed first.
 ## Playing from the calendar
 Tap a day to see what is on and its songs in order, with their keys. Tap [Tocar] to start from the top, or a song to start there. To change or delete an event, tap its name.
 

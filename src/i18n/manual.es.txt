@@ -150,7 +150,7 @@ En cada canción del repertorio, [Tom neste alinhamento] cambia el tono sin toca
 ## Notas y compartir
 En [Notas e partilha] pone la fecha y notas, fija el repertorio arriba, copia la lista, la guarda como texto, la duplica o usa [Enviar pacote (com as músicas)], un archivo que otro Palco abre con todo dentro.
 ## Añadir al calendario
-Abra [Calendário], toque el día y luego [+ Marcar neste dia]. Elija la etiqueta (concierto, ensayo, fiesta…), la hora, el lugar y el repertorio; [Novo alinhamento] crea enseguida la lista de ese día.
+Abra [Calendário], toque el día y luego [+ Marcar neste dia]. Elija la etiqueta (concierto, ensayo, fiesta…), la hora, el lugar y el repertorio; [Novo alinhamento] crea enseguida la lista de ese día. En [Banda / artista] indica con quién va a tocar: elija un nombre de la lista o escriba otro. Los repertorios de esa banda aparecen entonces primero.
 ## Tocar desde el calendario
 Al tocar un día ve lo que hay previsto y sus canciones en orden, con el tono. Toque [Tocar] para empezar desde el principio, o una canción para empezar por ella. Para cambiar o borrar un evento, toque su nombre.
 
