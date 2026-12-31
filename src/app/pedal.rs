@@ -54,14 +54,34 @@ impl Switch {
         self.act != Act::Nothing && (self.midi.is_some() || !self.key.is_empty())
     }
 
-    fn signal(&self) -> String {
+    /// What it answers to, among the other switches of `list`.
+    fn signal(&self, list: &[Switch]) -> String {
+        let mut key = key_name(&self.key);
+        if let Some(arrow) = stands_for(&self.key).filter(|a| !list.iter().any(|s| s.key == *a)) {
+            key = format!("{key} / {}", key_name(arrow));
+        }
         match (self.key.is_empty(), self.midi) {
             (true, None) => "—".to_string(),
-            (false, None) => key_name(&self.key),
+            (false, None) => key,
             (true, Some(t)) => trigger_name(t),
-            (false, Some(t)) => format!("{} · {}", key_name(&self.key), trigger_name(t)),
+            (false, Some(t)) => format!("{key} · {}", trigger_name(t)),
         }
     }
+}
+
+/// The arrow many pedals send in place of a page key (the Cube Turner does).
+fn stands_for(key: &str) -> Option<&'static str> {
+    match key {
+        "PageUp" => Some("Up"),
+        "PageDown" => Some("Down"),
+        _ => None,
+    }
+}
+
+/// The switch a key belongs to: the one that learned it, or else the page
+/// key's when an arrow comes in its place.
+fn switch_of(list: &[Switch], key: &str) -> Option<usize> {
+    list.iter().position(|s| s.key == key).or_else(|| list.iter().position(|s| stands_for(&s.key) == Some(key)))
 }
 
 fn key_name(k: &str) -> String {
@@ -292,7 +312,7 @@ impl PalcoApp {
                 self.pedal_keep(list);
                 self.conn.pedal_flash = Some((at, now));
                 self.toast(crate::tf!("Gatilho aprendido: {}", key_name(k.name())), now);
-            } else if let Some(at) = list.iter().position(|s| s.key == k.name()) {
+            } else if let Some(at) = switch_of(&list, k.name()) {
                 self.conn.pedal_flash = Some((at, now));
             }
         }
@@ -307,7 +327,7 @@ impl PalcoApp {
         let list = self.pedal_list();
         let mut out = Vec::new();
         for k in keys {
-            if let Some(at) = list.iter().position(|s| s.key == k.name()) {
+            if let Some(at) = switch_of(&list, k.name()) {
                 self.conn.pedal_flash = Some((at, now));
                 out.push((k, list[at].act));
             }
@@ -382,7 +402,7 @@ impl PalcoApp {
         });
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(crate::tf!("Sinal: {}", list[sel].signal())).size(15.0));
+            ui.label(RichText::new(crate::tf!("Sinal: {}", list[sel].signal(&list))).size(15.0));
             let learning = self.conn.pedal_learn == Some(sel);
             if ui.button(if learning { tr("Carregue agora no pedal…") } else { tr("Aprender") }).clicked() {
                 self.conn.pedal_learn = if learning { None } else { Some(sel) };
@@ -522,7 +542,7 @@ fn draw(ui: &mut Ui, m: &Model, list: &[Switch], sel: usize, flash: Option<usize
             };
             let does = if s.act == Act::Nothing { tr("Por configurar") } else { s.act.name() };
             write(does, 13.5, if on { MENUBAR_FG } else { DARK_LABEL }, at.bottom() - 37.0);
-            let sends = if learning == Some(i) { tr("à espera…").to_string() } else { s.signal() };
+            let sends = if learning == Some(i) { tr("à espera…").to_string() } else { s.signal(list) };
             write(&sends, 11.5, BAND_SUB.gamma_multiply(if on { 1.0 } else { 0.6 }), at.bottom() - 19.0);
             if resp.clicked() {
                 hit = Some(i);
@@ -634,6 +654,18 @@ mod tests {
         s.pedal_switches = l.clone();
         let back: crate::library::Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back.pedal_switches, l);
+    }
+
+    #[test]
+    fn arrows_do_what_the_page_keys_do() {
+        let mut l = switches(&crate::library::Settings::default(), 2);
+        assert_eq!((switch_of(&l, "Up"), switch_of(&l, "Down")), (Some(0), Some(1)));
+        assert_eq!((switch_of(&l, "PageUp"), switch_of(&l, "PageDown"), switch_of(&l, "Left")), (Some(0), Some(1), None));
+        assert_eq!(l[1].signal(&l), "Page Down / ↓");
+        // an arrow that was learned belongs only to the switch that learned it
+        learn(&mut l, 1, Some("Up"), None);
+        assert_eq!((switch_of(&l, "Up"), switch_of(&l, "Down")), (Some(1), None));
+        assert_eq!((l[0].signal(&l), l[1].signal(&l)), ("Page Up".to_string(), "↑".to_string()));
     }
 
     #[test]

@@ -25,6 +25,10 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 ## Novidades
 
+### 0.11.1
+
+- **Pedais que enviam setas**: a página Pedais reconhece agora os pedais que enviam as setas para cima e para baixo, como o M-VAVE Cube Turner. O desenho acende quando carrega, e mudar a função de cada gatilho passa a ter efeito.
+
 ### 0.11.0
 
 - **Calendário: com quem toca**: cada data do calendário pode agora dizer a banda ou o artista. Escolha um nome das suas bandas e artistas ou escreva outro, e os alinhamentos dessa banda aparecem primeiro.

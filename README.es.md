@@ -25,6 +25,10 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 ## Novedades
 
+### 0.11.1
+
+- **Pedales que envían flechas**: la página Pedales reconoce ahora los pedales que envían las flechas arriba y abajo, como el M-VAVE Cube Turner. El dibujo se ilumina al pisar, y cambiar la función de cada pulsador ya tiene efecto.
+
 ### 0.11.0
 
 - **Calendario: con quién toca**: cada fecha del calendario puede decir ahora la banda o el artista. Elija un nombre de sus bandas y artistas o escriba otro, y los repertorios de esa banda aparecen primero.

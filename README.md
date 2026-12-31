@@ -25,6 +25,10 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 ## What's new
 
+### 0.11.1
+
+- **Pedals that send arrows**: the Pedals page now recognises pedals that send the up and down arrows, such as the M-VAVE Cube Turner. The drawing lights up when you press, and changing what each switch does now takes effect.
+
 ### 0.11.0
 
 - **Calendar: who you play with**: each date in the calendar can now say the band or artist. Pick a name from your bands and artists or type another, and that band's sets are listed first.
