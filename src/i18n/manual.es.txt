@@ -222,6 +222,8 @@ Las mismas canciones en los dos, sin cuenta y sin nube.
 - En el ordenador, deje activado [Este aparelho recebe os outros].
 - En la tableta, abra [Mais] › [Ligações] › [Computador e tablet], elija el ordenador y escriba el código de cuatro cifras.
 - Toque [Sincronizar]. Lo que cambió en un lado pasa al otro.
+## En un iPhone o iPad
+La primera vez, el sistema pregunta si Palco puede buscar dispositivos en la red local: toque Permitir. Sin WiFi, active Compartir Internet en el iPhone o iPad y conecte el ordenador a él, por WiFi o por el cable.
 ## Por cable USB
 Conecte el cable, toque [Ligar o cabo USB] en la tableta y active la conexión USB en la pantalla que se abre. Después elija el ordenador marcado como cable USB.
 ## Qué pasa de un lado a otro

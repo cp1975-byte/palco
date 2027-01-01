@@ -222,6 +222,8 @@ Les mêmes chansons sur les deux, sans compte et sans cloud.
 - Sur l'ordinateur, laissez [Este aparelho recebe os outros] activé.
 - Sur la tablette, ouvrez [Mais] › [Ligações] › [Computador e tablet], choisissez l'ordinateur et écrivez le code à quatre chiffres.
 - Touchez [Sincronizar]. Ce qui a changé d'un côté passe de l'autre.
+## Sur un iPhone ou un iPad
+La première fois, le système demande si Palco peut rechercher des appareils sur le réseau local : touchez Autoriser. Sans WiFi, activez le Partage de connexion de l'iPhone ou de l'iPad et reliez-y l'ordinateur, par WiFi ou par câble.
 ## Par câble USB
 Branchez le câble, touchez [Ligar o cabo USB] sur la tablette et activez le partage de connexion USB sur l'écran qui s'ouvre. Choisissez ensuite l'ordinateur marqué comme câble USB.
 ## Ce qui passe

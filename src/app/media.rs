@@ -496,6 +496,14 @@ impl PalcoApp {
                         }
                     }
                 }
+                // opened with Palco from another app
+                crate::ime::FileEvent::Opened(files) => {
+                    #[cfg(target_os = "ios")]
+                    self.handle_picked(PickFor::NewSongs, &files, true, now);
+                    #[cfg(not(target_os = "ios"))]
+                    self.to_open.extend(files);
+                    ctx.request_repaint();
+                }
                 crate::ime::FileEvent::Saved(_, ok) => {
                     self.toast(if ok { tr("Ficheiro guardado") } else { tr("Não foi guardado") }, now);
                 }
@@ -1611,7 +1619,7 @@ impl PalcoApp {
             return self.save_pdf(set, now);
         }
         // on a computer the PDF program may keep the file busy: a new copy each time
-        let shown = if cfg!(target_os = "android") {
+        let shown = if cfg!(any(target_os = "android", target_os = "ios")) {
             path
         } else {
             self.next_token += 1;
@@ -1620,7 +1628,7 @@ impl PalcoApp {
         };
         if !crate::ime::print(&shown.to_string_lossy(), &title) {
             self.save_pdf(set, now);
-        } else if cfg!(not(target_os = "android")) {
+        } else if cfg!(not(any(target_os = "android", target_os = "ios"))) {
             self.toast(tr("O PDF abriu noutro programa: imprima a partir daí"), now);
         }
     }

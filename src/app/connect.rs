@@ -14,6 +14,9 @@ use std::sync::{Arc, Mutex};
 
 pub const BEACON_PORT: u16 = 48730;
 pub const LINK_PORT: u16 = 48731;
+/// Where a computer or a leader answers "who is there?" (see `ask_around`).
+pub const ASK_PORT: u16 = 48733;
+const ASK: &str = "PALCOASK1";
 
 /// What a leader tells its followers.
 #[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Default)]
@@ -49,6 +52,8 @@ pub(crate) struct ConnState {
     /// computers offering to sync
     pub sync_servers: Found,
     beacon_listen: bool,
+    /// a panel with the list of devices is open until about this moment (unix seconds)
+    ask_until: Arc<std::sync::atomic::AtomicU64>,
     /// this device's networks, looked up at most once a second
     nets: Option<(std::time::Instant, Vec<Net>)>,
     pub ip_text: String,
@@ -135,6 +140,10 @@ pub(super) fn networks() -> Vec<Net> {
 /// often the wrong one (VirtualBox's, or the WiFi when the tablet is on the USB cable), so it is
 /// sent from every address this device has, to that network's own broadcast address.
 pub(super) fn announce(msg: &str) {
+    // not allowed there: an iPhone is found by asking (see `ask_around`)
+    if cfg!(target_os = "ios") {
+        return;
+    }
     let send = |from: Ipv4Addr, to: Ipv4Addr| {
         if let Ok(s) = UdpSocket::bind((from, 0)) {
             let _ = s.set_broadcast(true);
@@ -148,10 +157,140 @@ pub(super) fn announce(msg: &str) {
     }
 }
 
+// Announcements are broadcasts, and an iPhone or iPad may neither send nor hear them (Apple
+// keeps that for apps with a special permission); some routers drop them too. So there is a
+// second way, that works everywhere: whoever looks for devices asks each address of its own
+// network, one by one, and the computers and leaders answer with the same text they announce.
+
+/// What this device answers: (who is answering, the text).
+static ANSWERS: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new());
+
+/// Start answering `msg` as `who` ("sync", "band"); `None` stops.
+pub(super) fn answer_as(who: &'static str, msg: Option<String>) {
+    if let Ok(mut a) = ANSWERS.lock() {
+        a.retain(|x| x.0 != who);
+        a.extend(msg.map(|m| (who, m)));
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::thread::spawn(|| loop {
+            // taken by another Palco on this computer: try again later
+            if let Ok(sock) = UdpSocket::bind(("0.0.0.0", ASK_PORT)) {
+                answer_questions(&sock, || ANSWERS.lock().map(|a| a.iter().map(|x| x.1.clone()).collect()).unwrap_or_default());
+            }
+            std::thread::sleep(std::time::Duration::from_secs(10));
+        });
+    });
+}
+
+fn answer_questions(sock: &UdpSocket, answers: impl Fn() -> Vec<String>) {
+    let mut buf = [0u8; 64];
+    loop {
+        match sock.recv_from(&mut buf) {
+            Ok((n, from)) if &buf[..n] == ASK.as_bytes() => {
+                for a in answers() {
+                    let _ = sock.send_to(a.as_bytes(), from);
+                }
+            }
+            Ok(_) => {}
+            // Windows reports here that an answer did not arrive; a phone that slept closes the socket
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => {}
+            Err(_) => return,
+        }
+    }
+}
+
+/// The phone company's network, a VPN or a virtual machine: nobody from the band is there.
+fn not_local(name: &str) -> bool {
+    ["pdp_ip", "rmnet", "ccmni", "wwan", "utun", "tun", "tap", "ppp", "ipsec", "docker", "veth", "virbr", "vmnet", "vboxnet"].iter().any(|p| name.starts_with(p))
+}
+
+/// The other addresses of a network; of a big one, only the 254 around this device's.
+fn hosts(ip: Ipv4Addr, mask: Ipv4Addr) -> Vec<Ipv4Addr> {
+    let (ip, mask) = (u32::from(ip), u32::from(mask) | 0xFFFF_FF00);
+    let (net, last) = (ip & mask, ip | !mask);
+    (net.saturating_add(1)..last).filter(|a| *a != ip).map(Ipv4Addr::from).collect()
+}
+
+fn local_hosts() -> Vec<Ipv4Addr> {
+    let Ok(list) = if_addrs::get_if_addrs() else { return Vec::new() };
+    list.iter()
+        .filter_map(|i| match &i.addr {
+            if_addrs::IfAddr::V4(v) if !v.ip.is_loopback() && !v.ip.is_link_local() && !v.ip.is_unspecified() && !not_local(&i.name) => Some(hosts(v.ip, v.netmask)),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+/// Ask `to` (each address, one by one) who is there, and note the answers that come for `wait`.
+fn ask_around(sock: &UdpSocket, to: &[Ipv4Addr], port: u16, wait: std::time::Duration, mut heard: impl FnMut(&str, Ipv4Addr)) {
+    for some in to.chunks(32) {
+        for a in some {
+            let _ = sock.send_to(ASK.as_bytes(), (*a, port));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let end = std::time::Instant::now() + wait;
+    let mut buf = [0u8; 512];
+    while let Some(left) = end.checked_duration_since(std::time::Instant::now()).filter(|d| !d.is_zero()) {
+        let _ = sock.set_read_timeout(Some(left));
+        match sock.recv_from(&mut buf) {
+            Ok((n, std::net::SocketAddr::V4(from))) => heard(&String::from_utf8_lossy(&buf[..n]), *from.ip()),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => return,
+            // an address with nobody there may answer so on some systems
+            _ => std::thread::sleep(std::time::Duration::from_millis(5)),
+        }
+    }
+}
+
+/// While a list of devices is on screen: everybody every 10 s, and the ones that
+/// answered every 3 s, so that they stay on the list.
+fn keep_asking(leaders: Found, syncs: Found, until: Arc<std::sync::atomic::AtomicU64>, ctx: egui::Context) {
+    std::thread::spawn(move || {
+        let mut known: std::collections::BTreeSet<Ipv4Addr> = Default::default();
+        let mut round = 0u32;
+        loop {
+            if library::unix_now() > until.load(std::sync::atomic::Ordering::Relaxed) {
+                round = 0;
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                continue;
+            }
+            // a new socket each time: a phone closes the old one while the app is away
+            let Ok(sock) = UdpSocket::bind(("0.0.0.0", 0)) else {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                continue;
+            };
+            let to: Vec<Ipv4Addr> = if round % 3 == 0 { local_hosts() } else { known.iter().copied().collect() };
+            round = round.wrapping_add(1);
+            ask_around(&sock, &to, ASK_PORT, std::time::Duration::from_secs(3), |msg, from| {
+                known.insert(from);
+                if note_device(msg, from, &leaders, &syncs) {
+                    ctx.request_repaint();
+                }
+            });
+        }
+    });
+}
+
+/// Put a device that announced itself, or answered, on its list. True when the list changed.
+fn note_device(msg: &str, from: impl std::fmt::Display, leaders: &Found, syncs: &Found) -> bool {
+    let mut it = msg.splitn(3, ' ');
+    let list = match it.next() {
+        Some("PALCO1") => leaders,
+        Some(crate::sync::BEACON) => syncs,
+        _ => return false,
+    };
+    let port = it.next().unwrap_or("48731");
+    let name = it.next().unwrap_or(tr("Líder")).to_string();
+    list.lock().map(|mut l| heard(&mut l, name, format!("{from}:{port}"), std::time::Instant::now())).unwrap_or(false)
+}
+
 /// Leader: accept followers and announce itself every 2 s.
 fn start_leader(name: String, stop: Arc<std::sync::atomic::AtomicBool>, clients: Arc<Mutex<Vec<TcpStream>>>) -> Result<(), String> {
     let listener = TcpListener::bind(("0.0.0.0", LINK_PORT)).map_err(|e| crate::tf!("porta {LINK_PORT} ocupada: {e}"))?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    answer_as("band", Some(format!("PALCO1 {LINK_PORT} {name}")));
     let (s1, c1) = (stop.clone(), clients.clone());
     std::thread::spawn(move || {
         while !s1.load(std::sync::atomic::Ordering::Relaxed) {
@@ -288,17 +427,7 @@ fn listen_beacons(leaders: Found, syncs: Found, ctx: egui::Context) {
         let Ok(sock) = UdpSocket::bind(("0.0.0.0", BEACON_PORT)) else { return };
         let mut buf = [0u8; 512];
         while let Ok((n, from)) = sock.recv_from(&mut buf) {
-            let msg = String::from_utf8_lossy(&buf[..n]).to_string();
-            let mut it = msg.splitn(3, ' ');
-            let list = match it.next() {
-                Some("PALCO1") => &leaders,
-                Some(crate::sync::BEACON) => &syncs,
-                _ => continue,
-            };
-            let port = it.next().unwrap_or("48731");
-            let name = it.next().unwrap_or(tr("Líder")).to_string();
-            let addr = format!("{}:{port}", from.ip());
-            let changed = list.lock().map(|mut l| heard(&mut l, name, addr, std::time::Instant::now())).unwrap_or(false);
+            let changed = note_device(&String::from_utf8_lossy(&buf[..n]), from.ip(), &leaders, &syncs);
             if changed {
                 ctx.request_repaint();
             }
@@ -614,9 +743,11 @@ impl PalcoApp {
     /// list on screen up to date while a panel shows it.
     pub(super) fn listen_for_devices(&mut self, ctx: &egui::Context) {
         ctx.request_repaint_after(std::time::Duration::from_secs(2));
+        self.conn.ask_until.store(library::unix_now() + 5, std::sync::atomic::Ordering::Relaxed);
         if !self.conn.beacon_listen {
             self.conn.beacon_listen = true;
             listen_beacons(self.conn.leaders.clone(), self.conn.sync_servers.clone(), ctx.clone());
+            keep_asking(self.conn.leaders.clone(), self.conn.sync_servers.clone(), self.conn.ask_until.clone(), ctx.clone());
         }
     }
 
@@ -656,6 +787,7 @@ impl PalcoApp {
         for s in [self.conn.leader_stop.take(), self.conn.follower_stop.take()].into_iter().flatten() {
             s.store(true, std::sync::atomic::Ordering::Relaxed);
         }
+        answer_as("band", None);
         self.conn.leader_clients = None;
         self.conn.inbox = None;
         self.conn.role = 0;
@@ -866,6 +998,10 @@ impl PalcoApp {
             crate::ime::midi::bluetooth();
             self.toast(tr("A ligar… (emparelhe primeiro nas definições de Bluetooth)"), now);
         }
+        #[cfg(target_os = "ios")]
+        if ui.button(tr("Ligar aparelhos MIDI Bluetooth")).clicked() && !crate::ime::midi_bluetooth() {
+            self.toast(tr("Este aparelho não tem MIDI"), now);
+        }
         for d in &self.conn.midi_devices {
             ui.label(d);
         }
@@ -1030,6 +1166,36 @@ mod tests {
         let list: Vec<_> = on_list(found.to_vec(), &nets).into_iter().map(|(_, a, u)| (a, u)).collect();
         assert_eq!(list, [("10.54.9.9:48732".to_string(), true), ("192.168.1.98:48732".to_string(), false)]);
         assert!(usb_name("rndis0") && usb_name("ncm0") && !usb_name("wlan0"));
+    }
+
+    /// What an iPhone does: no broadcast, one question to each address; the computer and the
+    /// leader answer, and land on the right lists.
+    #[test]
+    fn devices_are_found_by_asking_each_address() {
+        let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = sock.local_addr().unwrap().port();
+        std::thread::spawn(move || answer_questions(&sock, || vec![format!("{} 48732 PC da sala", crate::sync::BEACON), "PALCO1 48731 Teclas".into()]));
+        let (leaders, syncs) = (Found::default(), Found::default());
+        let me = UdpSocket::bind("127.0.0.1:0").unwrap();
+        // something else on the network that talks on the same port is ignored
+        me.send_to(b"ola", ("127.0.0.1", port)).unwrap();
+        ask_around(&me, &[Ipv4Addr::LOCALHOST], port, std::time::Duration::from_millis(600), |m, from| {
+            note_device(m, from, &leaders, &syncs);
+        });
+        assert_eq!(still_there(&syncs), [("PC da sala".to_string(), "127.0.0.1:48732".to_string())]);
+        assert_eq!(still_there(&leaders), [("Teclas".to_string(), "127.0.0.1:48731".to_string())]);
+    }
+
+    #[test]
+    fn the_addresses_to_ask() {
+        let h = hosts([192, 168, 1, 20].into(), [255, 255, 255, 0].into());
+        assert_eq!((h.len(), h[0], h[252]), (253, Ipv4Addr::new(192, 168, 1, 1), Ipv4Addr::new(192, 168, 1, 254)));
+        assert!(!h.contains(&Ipv4Addr::new(192, 168, 1, 20)));
+        // an iPhone's own hotspot, and a big network
+        assert_eq!(hosts([172, 20, 10, 1].into(), [255, 255, 255, 240].into()).len(), 13);
+        assert_eq!(hosts([10, 1, 2, 3].into(), [255, 0, 0, 0].into()).len(), 253);
+        assert!(hosts([10, 1, 2, 3].into(), [255, 255, 255, 255].into()).is_empty());
+        assert!(not_local("pdp_ip0") && not_local("rmnet_data1") && !not_local("en0") && !not_local("wlan0") && !not_local("bridge100"));
     }
 
     /// A state that arrives in two pieces, 1.5 s apart, is still read whole.

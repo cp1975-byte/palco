@@ -1,0 +1,98 @@
+# The Mac app, and the iPhone and iPad app: built, opened in the simulator and synced with
+# each other. A version tag (v1.2.3) attaches the files to that release.
+name: apple
+
+on:
+  push:
+    branches: [main, apple]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --release --lib --no-default-features --features metal
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+      - name: Package
+        run: ./packaging/apple/make-mac.sh
+      - name: Does it open
+        run: |
+          mkdir -p shots
+          for s in songs sync studio; do
+            dist/mac/Palco.app/Contents/MacOS/palco --screenshot "shots/mac-$s.png" --open $s --size 1280x820
+            test -s "shots/mac-$s.png"
+          done
+          lipo -archs dist/mac/Palco.app/Contents/MacOS/palco
+          vtool -show-build dist/mac/Palco.app/Contents/MacOS/palco | grep -E 'arch|minos'
+          otool -L dist/mac/Palco.app/Contents/MacOS/palco
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palco-mac-pictures
+          path: shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: palco-mac
+          path: dist/*.dmg
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.dmg
+          overwrite_files: false
+
+  iphone-ipad:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # the newest Xcode 26 (see make-ios.sh)
+      - name: Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+          xcrun simctl list devices available
+      - name: For the simulator
+        run: ./packaging/apple/make-ios.sh sim
+      - name: The Mac program, to sync with
+        run: cargo build --release --bin palco --no-default-features
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+      - name: Sync a Mac and an iPhone
+        run: |
+          phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*[^( ]\) (.*/\1/p' | head -1)
+          ./packaging/apple/check-sync.sh target/release/palco "$phone" shots
+      - name: Pictures on an iPhone and an iPad
+        run: ./packaging/apple/check-screens.sh shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palco-iphone-ipad-pictures
+          path: shots
+      - name: For real devices
+        run: ./packaging/apple/make-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: palco-iphone-ipad
+          path: dist/*.ipa
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.ipa
+          overwrite_files: false

@@ -300,6 +300,8 @@ pub struct PalcoApp {
     /// be typed into it, capitals on/off, and when it was last in use.
     text_focus: Option<Id>,
     pending_text: Option<String>,
+    /// the same, from the clipboard of an iPhone or iPad
+    pending_paste: Option<String>,
     accent_caps: bool,
     accent_seen: f64,
     /// The Android keyboard is up for a text field.
@@ -463,7 +465,15 @@ impl PalcoApp {
         let mut no_backup = false;
         let lib = match data_file.as_ref().map(|p| (p, Library::load_checked(p))) {
             None => Library::seeded(),
-            Some((_, library::Loaded::Read(l))) => l,
+            #[allow(unused_mut)]
+            Some((_, library::Loaded::Read(mut l))) => {
+                // an iPhone moves the app's folder with every update
+                #[cfg(target_os = "ios")]
+                if let Some(d) = &launch.data_dir {
+                    l.files_moved_to(&d.join("anexos"));
+                }
+                l
+            }
             Some((_, library::Loaded::Missing)) => {
                 dirty = true;
                 Library::seeded()
@@ -533,6 +543,7 @@ impl PalcoApp {
             swipe_last: None,
             text_focus: None,
             pending_text: None,
+            pending_paste: None,
             accent_caps: false,
             accent_seen: -10.0,
             ime_on: false,
@@ -4429,6 +4440,8 @@ impl eframe::App for PalcoApp {
         self.overlays(ctx, now);
         self.drawing_toolbar(ctx);
         self.accent_bar(ctx, now);
+        #[cfg(target_os = "ios")]
+        self.phone_clipboard(ctx);
         // Android keyboard: up while a text field has the cursor.
         let typing = ctx.output(|o| o.ime.is_some());
         if typing != self.ime_on {

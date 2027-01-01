@@ -62,6 +62,7 @@ fn start_server(name: String, ctx: egui::Context, stop: Arc<AtomicBool>, files_d
     let port = sync::SYNC_PORT;
     let listener = TcpListener::bind(("0.0.0.0", port)).map_err(|e| crate::tf!("porta {port} ocupada: {e}"))?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    super::connect::answer_as("sync", Some(format!("{} {port} {name}", sync::BEACON)));
     let (tx, rx) = channel();
     let s1 = stop.clone();
     std::thread::spawn(move || {
@@ -216,6 +217,7 @@ impl PalcoApp {
         if let Some(s) = self.sync.server_stop.take() {
             s.store(true, Ordering::Relaxed);
         }
+        super::connect::answer_as("sync", None);
         self.sync.requests = None;
     }
 
@@ -368,6 +370,12 @@ impl PalcoApp {
                         crate::ime::usb_settings();
                     }
                 }
+            });
+        }
+        if cfg!(target_os = "ios") {
+            card(ui, |ui| {
+                ui.label(RichText::new(tr("Se o iPhone ou iPad perguntar se o Palco pode procurar aparelhos na rede local, toque em «Permitir» (ou ligue isso em Definições › Privacidade e segurança › Rede local).")).size(12.0).color(DARK_LABEL));
+                ui.label(RichText::new(tr("Sem WiFi? Ligue o «Hotspot pessoal» e ligue o computador a ele, por WiFi ou pelo cabo USB. Depois volte aqui.")).size(12.0).color(DARK_LABEL));
             });
         }
         let busy = self.sync.client.is_some();

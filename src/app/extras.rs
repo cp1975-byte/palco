@@ -927,11 +927,51 @@ impl PalcoApp {
     /// Type the letter picked on the accent bar into the field that had
     /// the cursor (runs before any widget, so the field sees it this frame).
     pub(super) fn inject_pending_text(&mut self, ctx: &egui::Context) {
-        let Some(t) = self.pending_text.take() else { return };
+        let Some(e) = self.pending_text.take().map(Event::Text).or_else(|| self.pending_paste.take().map(Event::Paste)) else { return };
         let Some(id) = self.text_focus else { return };
         ctx.memory_mut(|m| m.request_focus(id));
-        ctx.input_mut(|i| i.events.push(Event::Text(t)));
+        ctx.input_mut(|i| i.events.push(e));
         ctx.request_repaint();
+    }
+
+    /// iPhone and iPad: egui has no clipboard there. What the app copies goes to the
+    /// system's, and a "Paste" button shows over the keyboard while there is text to paste.
+    #[cfg(target_os = "ios")]
+    pub(super) fn phone_clipboard(&mut self, ctx: &egui::Context) {
+        ctx.output(|o| {
+            for c in &o.commands {
+                if let egui::OutputCommand::CopyText(t) = c {
+                    crate::ime::clipboard::copy(t);
+                }
+            }
+        });
+        let typing = ctx.output(|o| o.ime.is_some());
+        if typing {
+            self.text_focus = ctx.memory(|m| m.focused()).or(self.text_focus);
+            self.accent_seen = ctx.input(|i| i.time);
+        }
+        // a touch on the button takes the cursor away before it is a click
+        if ctx.input(|i| i.time) - self.accent_seen > 0.4 || self.text_focus.is_none() {
+            return;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        if !crate::ime::clipboard::has_text() {
+            return;
+        }
+        let screen = safe_rect(ctx);
+        let rect = Rect::from_min_size(pos2(screen.right() - 96.0, screen.bottom() - 46.0), vec2(88.0, 38.0));
+        let resp = egui::Area::new(Id::new("phone_paste")).order(Order::Tooltip).fixed_pos(rect.min).show(ctx, |ui| {
+            ui.painter().rect_filled(rect, CornerRadius::same(10), APP_COLOR);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("Colar"), FontId::proportional(16.0), PAGE_INK);
+            ui.allocate_rect(rect, Sense::click())
+        });
+        if resp.inner.clicked() {
+            if let (Some(t), Some(id)) = (crate::ime::clipboard::paste(), self.text_focus) {
+                ctx.memory_mut(|m| m.request_focus(id));
+                self.pending_paste = Some(t);
+                ctx.request_repaint();
+            }
+        }
     }
 
     pub(super) fn accent_bar(&mut self, ctx: &egui::Context, now: f64) {

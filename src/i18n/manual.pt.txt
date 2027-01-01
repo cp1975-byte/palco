@@ -222,6 +222,8 @@ As mesmas músicas nos dois, sem conta e sem nuvem.
 - No computador, deixe ligado [Este aparelho recebe os outros].
 - No tablet, abra [Mais] › [Ligações] › [Computador e tablet], escolha o computador e escreva o código de quatro algarismos.
 - Toque em [Sincronizar]. O que mudou de um lado passa para o outro.
+## Num iPhone ou iPad
+Da primeira vez, o sistema pergunta se o Palco pode procurar aparelhos na rede local: toque em Permitir. Sem WiFi, ligue o Hotspot pessoal do iPhone ou iPad e ligue o computador a ele, por WiFi ou pelo cabo.
 ## Por cabo USB
 Ligue o cabo, toque em [Ligar o cabo USB] no tablet e ative a ligação USB no ecrã que abre. Depois escolha o computador marcado como cabo USB.
 ## O que passa

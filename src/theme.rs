@@ -193,6 +193,13 @@ pub fn app_icon(n: u32) -> Vec<u8> {
     icon(n, 256.0, true)
 }
 
+/// The same with no round corners: an iPhone cuts them itself, and refuses a see-through icon.
+pub fn icon_full(n: u32) -> Vec<u8> {
+    let mut px = icon(n, 240.0, true);
+    px.chunks_mut(4).for_each(|p| p[3] = 255);
+    px
+}
+
 /// Only the tablet and its notes, on nothing, in the middle of a picture that
 /// shows `span` of the icon's 256 units: the front layer of the Android icon
 /// (404, the edge is for the launcher to cut) and the mark in the side bar.

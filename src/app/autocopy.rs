@@ -37,7 +37,15 @@ impl AutoCopy {
 /// The file's name. Each kind of device has its own, so that a tablet and a computer
 /// sharing one Drive never write over each other.
 fn copy_file() -> String {
-    let who = if cfg!(target_os = "android") { "tablet" } else { "computador" };
+    let who = if cfg!(target_os = "android") {
+        "tablet"
+    } else if cfg!(target_os = "ios") {
+        "iphone-ipad"
+    } else if cfg!(target_os = "macos") {
+        "mac"
+    } else {
+        "computador"
+    };
     format!("Palco-copia-automatica-{who}.{BACKUP_EXT}")
 }
 
@@ -95,6 +103,22 @@ fn cloud_folders() -> Vec<(String, PathBuf)> {
     if let Some(h) = &home {
         add("Dropbox", h.join("Dropbox"));
     }
+    // a Mac keeps them all in one place: "GoogleDrive-name@mail", "Dropbox", "OneDrive-Personal"
+    if let (true, Some(h)) = (cfg!(target_os = "macos"), &home) {
+        add("iCloud Drive", h.join("Library/Mobile Documents/com~apple~CloudDocs"));
+        for e in std::fs::read_dir(h.join("Library/CloudStorage")).into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.starts_with("GoogleDrive") {
+                for d in DRIVE {
+                    add("Google Drive", e.path().join(d));
+                }
+            } else if n.starts_with("Dropbox") {
+                add("Dropbox", e.path());
+            } else if n.starts_with("OneDrive") {
+                add("OneDrive", e.path());
+            }
+        }
+    }
     if let Some(p) = std::env::var_os("OneDrive") {
         add("OneDrive", PathBuf::from(p));
     }
@@ -136,7 +160,7 @@ impl PalcoApp {
         }
         let lib = self.lib.clone();
         // Android: made here first, then written over the chosen file
-        let dir = if cfg!(target_os = "android") { self.files_dir().join("copias") } else { PathBuf::from(&self.lib.settings.copy_to) };
+        let dir = if cfg!(any(target_os = "android", target_os = "ios")) { self.files_dir().join("copias") } else { PathBuf::from(&self.lib.settings.copy_to) };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(write_copy(&lib, &dir));
@@ -163,7 +187,7 @@ impl PalcoApp {
     fn auto_copy_answers(&mut self, ctx: &egui::Context, now: f64) {
         if let Some(rx) = self.auto_copy.making.take() {
             match rx.try_recv() {
-                Ok(Ok(file)) if cfg!(target_os = "android") => {
+                Ok(Ok(file)) if cfg!(any(target_os = "android", target_os = "ios")) => {
                     self.next_token += 1;
                     if crate::ime::rewrite(self.next_token, &file.to_string_lossy(), &self.lib.settings.copy_to) {
                         self.auto_copy.writing = Some(self.next_token);

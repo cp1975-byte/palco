@@ -222,6 +222,8 @@ The same songs on both, with no account and no cloud.
 - On the computer, leave [Este aparelho recebe os outros] turned on.
 - On the tablet, open [Mais] › [Ligações] › [Computador e tablet], choose the computer and type the four-digit code.
 - Tap [Sincronizar]. What changed on one side goes to the other.
+## On an iPhone or iPad
+The first time, the system asks whether Palco may find devices on your local network: tap Allow. Without WiFi, turn on Personal Hotspot on the iPhone or iPad and connect the computer to it, over WiFi or the cable.
 ## Over a USB cable
 Plug in the cable, tap [Ligar o cabo USB] on the tablet and turn on USB tethering on the screen that opens. Then choose the computer marked as USB cable.
 ## What goes across

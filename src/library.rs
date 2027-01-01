@@ -450,6 +450,14 @@ impl Library {
         }
     }
 
+    /// The attached files are now in `dir`, under the same names (an iPhone or iPad gives the
+    /// app's folder another address with every update).
+    pub fn files_moved_to(&mut self, dir: &Path) {
+        for f in self.songs.iter_mut().chain(self.trash.iter_mut().map(|t| &mut t.song)).flat_map(|s| &mut s.files) {
+            f.path = dir.join(crate::sync::file_name(&f.path)).to_string_lossy().into_owned();
+        }
+    }
+
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -1228,6 +1236,18 @@ Ponte:
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn attached_files_follow_the_folder() {
+        let mut l = Library::default();
+        let id = l.add_song("Uma\n".into());
+        let old = "/var/mobile/Containers/Data/Application/AAAA/Library/Application Support/Palco/anexos/folha 1.pdf";
+        l.song_mut(id).unwrap().files.push(crate::song::Attachment { name: "Folha".into(), path: old.into(), kind: crate::sheet::FileKind::Pdf });
+        l.delete_song(id);
+        let dir = Path::new("nova").join("anexos");
+        l.files_moved_to(&dir);
+        assert_eq!(Path::new(&l.trash[0].song.files[0].path), dir.join("folha 1.pdf"));
+    }
+
     #[test]
     fn a_copy_is_attached_and_the_original_stays() {
         let base = std::env::temp_dir().join(format!("palco-test-copy-{}", std::process::id()));

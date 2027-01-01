@@ -1,8 +1,15 @@
 // no black console window behind the app on Windows
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[cfg(target_os = "ios")]
+fn main() {
+    palco::ios_main();
+}
+
+#[cfg(not(target_os = "ios"))]
 use std::path::PathBuf;
 
+#[cfg(not(target_os = "ios"))]
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
     let mut files: Vec<PathBuf> = Vec::new();
@@ -29,11 +36,13 @@ fn main() -> eframe::Result<()> {
                 i += 1;
             }
             // the app icon as a PNG (for the packages): `--icon out.png [size]`;
-            // `--icon out.png size front` writes the front layer of the Android icon
+            // `--icon out.png size front` writes the front layer of the Android icon,
+            // `--icon out.png size full` the one of the iPhone
             "--icon" if i + 1 < args.len() => {
                 let n: u32 = args.get(i + 2).and_then(|s| s.parse().ok()).unwrap_or(256);
                 let front = args.get(i + 3).is_some_and(|a| a == "front");
-                let rgba = if front { palco::theme::icon_art(n, 404.0) } else { palco::theme::app_icon(n) };
+                let full = args.get(i + 3).is_some_and(|a| a == "full");
+                let rgba = if front { palco::theme::icon_art(n, 404.0) } else if full { palco::theme::icon_full(n) } else { palco::theme::app_icon(n) };
                 let img = image::RgbaImage::from_raw(n, n, rgba).expect("icon");
                 if let Err(e) = img.save(&args[i + 1]) {
                     eprintln!("{e}");

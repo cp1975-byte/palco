@@ -294,7 +294,7 @@ impl PalcoApp {
             }
             self.present.last = screen;
         }
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         if self.present.window && !self.shot_mode {
             let (mode, slide, title) = (self.present.mode, self.present.slides.get(self.present.idx).cloned(), self.present.last.title.clone());
             let mut closed = false;
@@ -335,7 +335,7 @@ impl PalcoApp {
                 self.present.window = false;
             }
         }
-        #[cfg(target_os = "android")]
+        #[cfg(any(target_os = "android", target_os = "ios"))]
         let _ = ctx;
     }
 
@@ -403,7 +403,7 @@ impl PalcoApp {
                 self.present_stop();
             }
         }
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         {
             toggle_row(ui, tr("Janela de projeção neste computador"), &mut self.present.window);
             ui.label(RichText::new(tr("Arraste a janela para o ecrã do projetor; duplo clique = ecrã inteiro; clique ou → = slide seguinte.")).size(12.0).color(DARK_LABEL));

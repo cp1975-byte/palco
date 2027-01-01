@@ -150,7 +150,8 @@ impl Mdx {
     /// On the graphics card when there is one (any make, through WebGPU); else,
     /// or when the card cannot take it, on the processor.
     pub fn load(path: &Path, threads: usize) -> Result<Self, String> {
-        if gpu_choice().is_some() {
+        // (on a Mac only the words go to the graphics card)
+        if cfg!(feature = "gpu") && gpu_choice().is_some() {
             GPU_USED.store(true, Ordering::Relaxed);
             match Self::load_on(path, threads, true) {
                 Ok(m) => return Ok(m),
@@ -480,8 +481,12 @@ fn vulkan_works() -> bool {
 /// Which graphics card Whisper should use, if any.
 fn gpu_choice() -> Option<i32> {
     let env = std::env::var("PALCO_GPU").unwrap_or_default();
-    if env == "off" || !cfg!(feature = "gpu") {
+    if env == "off" || !cfg!(any(feature = "gpu", feature = "metal")) {
         return None;
+    }
+    // every Mac with an Apple chip has one, and only one
+    if cfg!(feature = "metal") {
+        return cfg!(target_arch = "aarch64").then_some(0);
     }
     if let Ok(n) = env.parse::<i32>() {
         return Some(n);
@@ -502,6 +507,9 @@ fn gpu_choice() -> Option<i32> {
 /// (Asks the driver, which takes a moment: call it from the background.)
 pub fn card_name() -> Option<String> {
     let n = gpu_choice()?;
+    if cfg!(feature = "metal") {
+        return Some("Metal".into());
+    }
     #[cfg(feature = "gpu")]
     if let Some(d) = whisper_rs::vulkan::list_devices().into_iter().find(|d| d.id == n) {
         return Some(d.name);
@@ -708,6 +716,9 @@ pub fn start(path: PathBuf, opts: Options, cancel: Arc<AtomicBool>) -> Receiver<
 }
 
 fn run(path: &Path, opts: &Options, cancel: &Arc<AtomicBool>, tx: &Sender<Msg>) -> Result<Analysis, String> {
+    if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+        return Err(tr("o Estúdio IA precisa de um Mac com processador Apple (M1 ou mais recente)").into());
+    }
     // PALCO_TIMES=1: how long each stage takes, on the terminal
     let t0 = std::time::Instant::now();
     let times = std::env::var_os("PALCO_TIMES").is_some();

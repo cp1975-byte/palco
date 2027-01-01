@@ -467,7 +467,11 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[path = "apple.rs"]
+mod imp;
+
+#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "ios")))]
 mod imp {
     use eframe::egui;
     pub fn init(_ctx: &egui::Context) {}
@@ -512,8 +516,7 @@ mod imp {
     }
     #[cfg(not(windows))]
     pub fn print(path: &str, _job: &str) -> bool {
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(opener).arg(path).spawn().is_ok()
+        std::process::Command::new("xdg-open").arg(path).spawn().is_ok()
     }
     pub fn ask_mic() -> bool {
         true
@@ -559,12 +562,45 @@ mod imp {
     }
 }
 
-/// Start the bridge (once; does nothing on a computer).
+/// Mac, iPhone and iPad: what has to be ready before the window exists.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn before_start() {
+    imp::before_start()
+}
+
+/// iPhone and iPad: the edges taken by the notch, the home line and the keyboard, in pixels
+/// (left, top, right, bottom).
+#[cfg(target_os = "ios")]
+pub fn insets() -> [f32; 4] {
+    imp::insets()
+}
+
+/// iPhone and iPad: the system's clipboard (egui has none there).
+#[cfg(target_os = "ios")]
+pub mod clipboard {
+    pub fn copy(text: &str) {
+        super::imp::copy(text)
+    }
+    pub fn has_text() -> bool {
+        super::imp::has_text()
+    }
+    pub fn paste() -> Option<String> {
+        super::imp::paste()
+    }
+}
+
+/// iPhone and iPad: the system's screen that connects Bluetooth MIDI devices.
+#[cfg(target_os = "ios")]
+pub fn midi_bluetooth() -> bool {
+    imp::midi_bluetooth()
+}
+
+/// Start the bridge (once; does nothing on Windows and Linux).
 pub fn init(ctx: &egui::Context) {
     imp::init(ctx)
 }
 
-/// True when the system keyboard can type every letter (Android bridge loaded).
+/// True when the system keyboard can type every letter (Android bridge loaded; iPhone, iPad).
 pub fn available() -> bool {
     imp::available()
 }
@@ -599,7 +635,7 @@ pub fn take_events() -> Vec<egui::Event> {
     imp::take_events()
 }
 
-/// Android only: load a page in the system's browser engine (for sites that
+/// Android, Mac, iPhone, iPad: load a page in the system's browser engine (for sites that
 /// refuse anything but a browser). Err(false) on a computer or if it failed,
 /// Err(true) if the browser engine itself is not running.
 pub fn web_get(url: &str, ready: &dyn Fn(&str) -> bool, timeout: std::time::Duration) -> Result<String, bool> {
@@ -613,6 +649,8 @@ pub enum FileEvent {
     Picked(i64, Vec<std::path::PathBuf>),
     /// "Guardar como" finished (true if written).
     Saved(i64, bool),
+    /// Files opened with Palco from another app (Mac, iPhone, iPad).
+    Opened(Vec<std::path::PathBuf>),
 }
 
 /// Android: open the system file picker for these MIME types (comma separated).
@@ -648,13 +686,13 @@ pub fn keep_awake(on: bool) {
     imp::keep_awake(on)
 }
 
-/// Battery charge in percent (Android, Windows and Linux laptops); None when unknown.
+/// Battery charge in percent (phones, tablets and laptops); None when unknown.
 pub fn battery() -> Option<u8> {
     imp::battery()
 }
 
-/// May the microphone be used? On Android this asks for it the first time
-/// (and answers false until the person allows it). Always true on a computer.
+/// May the microphone be used? On Android and Apple's systems this asks for it the first time
+/// (and answers false until the person allows it). Always true on Windows and Linux.
 pub fn ask_mic() -> bool {
     imp::ask_mic()
 }

@@ -1,6 +1,6 @@
 //! Palco — a songbook for musicians (chord charts, sets, transpose, capo,
-//! metronome, autoscroll). The same code runs on desktop and Android
-//! (see README.md for phone builds).
+//! metronome, autoscroll). The same code runs on Windows, Linux, Mac, Android,
+//! iPhone and iPad (see README.md for phone builds).
 
 pub mod anim;
 pub mod app;
@@ -58,7 +58,10 @@ pub(crate) fn android_app() -> Option<&'static winit::platform::android::activit
 /// Space (in pixels: left, top, right, bottom) taken by the system bars — status bar,
 /// navigation bar or a tablet's taskbar — so the app's own bars are not hidden under them.
 /// Always zero on desktop.
+#[allow(unreachable_code)]
 pub fn system_insets_px() -> [f32; 4] {
+    #[cfg(target_os = "ios")]
+    return ime::insets();
     #[cfg(target_os = "android")]
     if let Some(app) = ANDROID_APP.get() {
         if let Some(w) = app.native_window() {
@@ -78,6 +81,8 @@ pub fn system_insets_px() -> [f32; 4] {
 }
 
 pub fn run(options: eframe::NativeOptions, launch: Launch) -> eframe::Result<()> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    ime::before_start();
     eframe::run_native(
         "Palco",
         options,
@@ -97,6 +102,26 @@ fn android_log(msg: &str) {
     // 6 = ANDROID_LOG_ERROR
     unsafe {
         __android_log_write(6, tag.as_ptr(), text.as_ptr());
+    }
+}
+
+/// The iPhone and iPad app (`main.rs` calls it).
+#[cfg(target_os = "ios")]
+pub fn ios_main() {
+    let data_dir = dirs::data_dir().map(|d| d.join("Palco"));
+    if let Some(d) = &data_dir {
+        let _ = std::fs::create_dir_all(d);
+        // a crash leaves a note in the app's folder
+        let file = d.join("last-error.txt");
+        let usual = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let _ = std::fs::write(&file, format!("Palco crashed: {info}"));
+            usual(info);
+        }));
+    }
+    let options = eframe::NativeOptions { renderer: eframe::Renderer::Wgpu, ..Default::default() };
+    if let Err(e) = run(options, Launch { data_dir, screenshot: None, open: std::env::var("PALCO_OPEN").ok(), files: Vec::new() }) {
+        eprintln!("Palco could not start: {e}");
     }
 }
 
