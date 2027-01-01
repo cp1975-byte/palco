@@ -47,7 +47,7 @@ jobs:
 
   check:
     needs: build
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -58,22 +58,42 @@ jobs:
         run: |
           mkdir -p check && cp packaging/web/check-web.mjs check/ && cd check
           npm init -y >/dev/null && npm install playwright
-          npx playwright install webkit chromium
+          npx playwright install --with-deps webkit chromium
           python3 -m http.server -d ../dist/web 8123 >/dev/null 2>&1 &
           sleep 2
-          node check-web.mjs webkit http://localhost:8123/ ../shots
           node check-web.mjs chromium http://localhost:8123/ ../shots
-      - name: Safari on an iPhone
-        if: always()
-        run: ./packaging/web/check-safari.sh shots
+          node check-web.mjs webkit http://localhost:8123/ ../shots
       - name: TEMP pictures in the log
         if: always()
         run: |
-          for f in shots/*.png; do sips -Z 700 -s format jpeg -s formatOptions 45 "$f" --out /tmp/x.jpg >/dev/null && echo "PIC $(basename $f) $(base64 -i /tmp/x.jpg)"; done
+          sudo apt-get install -y imagemagick >/dev/null
+          for f in shots/webkit*.png; do convert "$f" -resize x700 -quality 45 /tmp/x.jpg && echo "PIC $(basename $f) $(base64 -w0 /tmp/x.jpg)"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: palco-web-pictures
+          path: shots
+
+  # (the page does not wait for this one: sometimes GitHub has no free Mac)
+  safari:
+    needs: build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: palco-web
+          path: dist/web
+      - name: Safari on an iPhone
+        run: ./packaging/web/check-safari.sh shots
+      - name: TEMP pictures in the log
+        if: always()
+        run: |
+          for f in shots/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/x.jpg >/dev/null && echo "PIC $(basename $f) $(base64 -i /tmp/x.jpg)"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palco-web-safari-pictures
           path: shots
 
   publish:
