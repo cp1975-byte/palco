@@ -11,7 +11,7 @@
 use crate::i18n::tr;
 use crate::song;
 use std::sync::mpsc::{channel, Receiver};
-use std::time::Duration;
+use crate::os::time::Duration;
 
 const UA: &str = "Mozilla/5.0 (Linux; Android 13; Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const MAX_BYTES: u64 = 6 * 1024 * 1024;
@@ -42,7 +42,7 @@ pub struct Job {
 impl Job {
     pub fn search(query: String) -> Job {
         let (tx, rx) = channel();
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let _ = tx.send(JobResult::Search(search(&query)));
         });
         Job { rx, searching: true }
@@ -50,7 +50,7 @@ impl Job {
 
     pub fn song(url: String) -> Job {
         let (tx, rx) = channel();
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let r = fetch(&url).and_then(|html| extract(&html));
             let _ = tx.send(JobResult::Song(r));
         });
@@ -87,7 +87,14 @@ pub fn fetch_quick(url: &str) -> Result<String, String> {
     fetch_direct(url, 9).map_err(|(_, e)| e)
 }
 
+/// The page, or (the site blocks apps, the message). A page may not read other sites.
+#[cfg(target_arch = "wasm32")]
+fn fetch_direct(_url: &str, _seconds: u64) -> Result<String, (bool, String)> {
+    Err((false, tr("a versão web não pode ler outros sites").into()))
+}
+
 /// The page, or (the site blocks apps, the message).
+#[cfg(not(target_arch = "wasm32"))]
 fn fetch_direct(url: &str, seconds: u64) -> Result<String, (bool, String)> {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(seconds)).user_agent(UA).build();
     let ask = || agent.get(url).set("Accept-Language", "pt-PT,pt;q=0.9,en;q=0.8").call();
@@ -95,7 +102,7 @@ fn fetch_direct(url: &str, seconds: u64) -> Result<String, (bool, String)> {
         .or_else(|e| match e {
             // a hiccup of the network or of the site: ask once more
             ureq::Error::Transport(_) | ureq::Error::Status(500..=599, _) => {
-                std::thread::sleep(Duration::from_millis(600));
+                crate::os::thread::sleep(Duration::from_millis(600));
                 ask()
             }
             e => Err(e),
@@ -200,7 +207,10 @@ pub fn search(query: &str) -> Result<Vec<SearchHit>, String> {
     if query.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let (cc, ug) = std::thread::scope(|sc| {
+#[cfg(target_arch = "wasm32")]
+    let (cc, ug) = (search_cifraclub(query), search_ug(query));
+    #[cfg(not(target_arch = "wasm32"))]
+    let (cc, ug) = crate::os::thread::scope(|sc| {
         let a = sc.spawn(|| search_cifraclub(query));
         let b = sc.spawn(|| search_ug(query));
         (a.join().unwrap_or_else(|_| Err(tr("erro interno").into())), b.join().unwrap_or_else(|_| Err(tr("erro interno").into())))

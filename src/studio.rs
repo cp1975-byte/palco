@@ -3326,12 +3326,12 @@ mod tests {
     #[ignore]
     fn dumped_cqt() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let mix: Vec<f32> = std::fs::read(dir.join("mix.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
-        let t = std::time::Instant::now();
+        let mix: Vec<f32> = crate::os::fs::read(dir.join("mix.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let t = crate::os::time::Instant::now();
         let f = cqt_features(&mix, 44_100);
         eprintln!("{} frames in {:.2} s", f.len(), t.elapsed().as_secs_f32());
         let bytes: Vec<u8> = f.iter().flat_map(|r| r.iter().flat_map(|v| v.to_le_bytes())).collect();
-        std::fs::write(std::env::var("PALCO_CQT_OUT").unwrap(), bytes).unwrap();
+        crate::os::fs::write(std::env::var("PALCO_CQT_OUT").unwrap(), bytes).unwrap();
     }
 
     #[test]
@@ -3359,7 +3359,7 @@ mod tests {
     #[ignore]
     fn dumped_consistency() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let raw = |n: &str| std::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
+        let raw = |n: &str| crate::os::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
         let (mix, voice) = (raw("mix.f32"), raw("voice.f32"));
         let starts: Vec<f32> = std::env::var("PALCO_REPEATS").unwrap().split(',').map(|x| x.parse().unwrap()).collect();
         let len: f32 = std::env::var("PALCO_REPEAT_LEN").unwrap().parse().unwrap();
@@ -3391,7 +3391,7 @@ mod tests {
     #[ignore]
     fn dumped_tempo() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let mix: Vec<f32> = std::fs::read(dir.join("mix.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let mix: Vec<f32> = crate::os::fs::read(dir.join("mix.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
         let mono = resample_mono(&mix, 44_100, ONSET_RATE);
         let env = onset_envelope(&mono);
         let fps = ONSET_RATE as f32 / ONSET_HOP as f32;
@@ -3410,9 +3410,9 @@ mod tests {
     #[ignore]
     fn dumped_onsets() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let voice: Vec<f32> = std::fs::read(dir.join("voice.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
-        let words: Vec<Word> = serde_json::from_slice(&std::fs::read(dir.join("words.json")).unwrap()).unwrap();
-        let t = std::time::Instant::now();
+        let voice: Vec<f32> = crate::os::fs::read(dir.join("voice.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let words: Vec<Word> = serde_json::from_slice(&crate::os::fs::read(dir.join("words.json")).unwrap()).unwrap();
+        let t = crate::os::time::Instant::now();
         let on = voice_onsets(&voice, 44_100);
         eprintln!("{} onsets in {:.2} s", on.len(), t.elapsed().as_secs_f32());
         let mut d: Vec<f32> = words.iter().map(|w| on.iter().map(|o| o.0 - w.start).min_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap_or(9.0)).collect();
@@ -3454,8 +3454,8 @@ mod tests {
     #[ignore]
     fn dumped_syllable_sync() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let voice: Vec<f32> = std::fs::read(dir.join("voice.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
-        let heard: Vec<Word> = serde_json::from_slice(&std::fs::read(dir.join("words.json")).unwrap()).unwrap();
+        let voice: Vec<f32> = crate::os::fs::read(dir.join("voice.f32")).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+        let heard: Vec<Word> = serde_json::from_slice(&crate::os::fs::read(dir.join("words.json")).unwrap()).unwrap();
         let on = voice_onsets(&voice, 44_100);
         let score = |name: &str, ws: &[Word]| {
             let on_start = ws.iter().filter(|w| on.iter().any(|o| (o.0 - w.start).abs() < 0.04)).count();
@@ -3472,7 +3472,7 @@ mod tests {
         settle_on_voice(&mut settled, &on);
         score("heard, settled", &settled);
         if let Some(f) = std::env::var_os("PALCO_STUDIO_LYRICS") {
-            let lyrics = std::fs::read_to_string(f).unwrap();
+            let lyrics = crate::os::fs::read_to_string(f).unwrap();
             score("lyrics (old)", &fit_lyrics(&heard, &lyrics));
             let mut new = fit_lyrics_on(&settled, &lyrics, &on);
             settle_on_voice(&mut new, &on);
@@ -3487,7 +3487,7 @@ mod tests {
     #[ignore]
     fn dumped_timing() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let raw = |n: &str| std::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
+        let raw = |n: &str| crate::os::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
         let mix = raw("mix.f32");
         let m = std::env::var_os("PALCO_CHORD_MODEL").unwrap();
         let fc = crate::studio_engine::chord_frames(std::path::Path::new(&m), &mix, 44_100, 4).unwrap();
@@ -3546,7 +3546,7 @@ mod tests {
     #[ignore]
     fn dumped_bass() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let raw = |n: &str| std::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
+        let raw = |n: &str| crate::os::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
         let (mix, voice) = (raw("mix.f32"), raw("voice.f32"));
         let band: Vec<f32> = mix.iter().zip(&voice).map(|(a, b)| a - b).collect();
         let v: Vec<f32> = std::env::var("PALCO_BASS").unwrap().split(',').map(|x| x.parse().unwrap()).collect();
@@ -3624,15 +3624,15 @@ mod tests {
     #[ignore]
     fn dumped_recording() {
         let Some(dir) = std::env::var_os("PALCO_STUDIO_DUMP").map(std::path::PathBuf::from) else { return };
-        let raw = |n: &str| std::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
+        let raw = |n: &str| crate::os::fs::read(dir.join(n)).unwrap().chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
         let (mix, voice) = (raw("mix.f32"), raw("voice.f32"));
-        let mut words: Vec<Word> = serde_json::from_slice(&std::fs::read(dir.join("words.json")).unwrap()).unwrap();
+        let mut words: Vec<Word> = serde_json::from_slice(&crate::os::fs::read(dir.join("words.json")).unwrap()).unwrap();
         // PALCO_STUDIO_LYRICS=file: the right lyrics laid over what was heard
         if let Some(f) = std::env::var_os("PALCO_STUDIO_LYRICS") {
             let on = voice_onsets(&voice, 44_100);
             let mut w = words.clone();
             settle_on_voice(&mut w, &on);
-            words = fit_lyrics_on(&w, &std::fs::read_to_string(f).unwrap(), &on);
+            words = fit_lyrics_on(&w, &crate::os::fs::read_to_string(f).unwrap(), &on);
             settle_on_voice(&mut words, &on);
             for w in &words {
                 if std::env::var_os("PALCO_STUDIO_DEBUG").is_some() {

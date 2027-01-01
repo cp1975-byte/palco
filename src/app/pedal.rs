@@ -215,7 +215,7 @@ fn device_names() -> Vec<String> {
         return out.map(|o| registry_names(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default();
     }
     #[cfg(target_os = "linux")]
-    return std::fs::read_to_string("/proc/bus/input/devices")
+    return crate::os::fs::read_to_string("/proc/bus/input/devices")
         .unwrap_or_default()
         .lines()
         .filter_map(|l| Some(l.strip_prefix("N: Name=")?.trim_matches('"').to_string()))
@@ -365,7 +365,7 @@ impl PalcoApp {
         let sel = self.conn.pedal_sel.min(m.n - 1);
         let flash = self.conn.pedal_flash.and_then(|(i, t)| (now - t < 0.4).then_some(i));
         if flash.is_some() || self.conn.pedal_learn.is_some() {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
+            ui.ctx().request_repaint_after(crate::os::time::Duration::from_millis(60));
         }
 
         ui.add_space(4.0);

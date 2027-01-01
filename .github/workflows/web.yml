@@ -1,0 +1,98 @@
+# The web version: built, used in a browser like Safari and in Chrome, opened in Safari on a
+# simulated iPhone, and put in the gh-pages branch, which GitHub Pages shows
+# (Settings > Pages > Deploy from a branch > gh-pages).
+name: web
+
+on:
+  push:
+    branches: [main, web]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm python3-pil
+          npm install -g binaryen@134
+          version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p;}' Cargo.lock)
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$version/wasm-bindgen-$version-x86_64-unknown-linux-musl.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-$version-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - name: Package
+        run: ./packaging/web/make-web.sh
+        env:
+          AR_wasm32_unknown_unknown: llvm-ar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: palco-web
+          path: dist/web
+
+  check:
+    needs: build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: palco-web
+          path: dist/web
+      - name: Use it
+        run: |
+          mkdir -p check && cp packaging/web/check-web.mjs check/ && cd check
+          npm init -y >/dev/null && npm install playwright
+          npx playwright install webkit chromium
+          python3 -m http.server -d ../dist/web 8123 >/dev/null 2>&1 &
+          sleep 2
+          node check-web.mjs webkit http://localhost:8123/ ../shots
+          node check-web.mjs chromium http://localhost:8123/ ../shots
+      - name: Safari on an iPhone
+        if: always()
+        run: ./packaging/web/check-safari.sh shots
+      - name: TEMP pictures in the log
+        if: always()
+        run: |
+          for f in shots/*.png; do sips -Z 700 -s format jpeg -s formatOptions 45 "$f" --out /tmp/x.jpg >/dev/null && echo "PIC $(basename $f) $(base64 -i /tmp/x.jpg)"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palco-web-pictures
+          path: shots
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: palco-web
+          path: site
+      # one commit, always new: the branch does not grow
+      - name: To the gh-pages branch
+        run: |
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Web version of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

@@ -25,8 +25,10 @@ pub const BEACON: &str = "PALCOSYNC";
 pub fn new_uid() -> String {
     use std::hash::BuildHasher;
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    std::time::SystemTime::now().hash(&mut h);
+    crate::os::time::SystemTime::now().hash(&mut h);
     std::thread::current().id().hash(&mut h);
+    #[cfg(target_arch = "wasm32")]
+    crate::ime::random().hash(&mut h);
     format!("{:016x}", h.finish())
 }
 
@@ -342,7 +344,7 @@ pub fn local_files(lib: &Library) -> HashMap<String, std::path::PathBuf> {
     for s in lib.songs.iter().chain(lib.trash.iter().map(|t| &t.song)) {
         for f in &s.files {
             let p = std::path::PathBuf::from(&f.path);
-            if p.is_file() {
+            if crate::os::is_file(&p) {
                 m.insert(file_name(&f.path), p);
             }
         }
@@ -357,7 +359,7 @@ pub fn files_of(w: &WireLib) -> HashSet<String> {
 
 /// Recordings stay on the computer: a tablet or phone gets the songs, the
 /// sets, the sheets and the images, but never the audio (it fills it up).
-pub const KEEPS_AUDIO: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+pub const KEEPS_AUDIO: bool = !cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32"));
 
 /// Is this file a recording?
 pub fn is_audio(name: &str) -> bool {
@@ -381,7 +383,7 @@ pub fn plan_files(merged: &WireLib, mine: &HashMap<String, std::path::PathBuf>, 
 
 /// Files in a folder (names).
 pub fn files_in(dir: &std::path::Path) -> HashSet<String> {
-    std::fs::read_dir(dir).map(|rd| rd.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().map(|s| s.to_string())).collect()).unwrap_or_default()
+    crate::os::fs::read_dir(dir).map(|rd| rd.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().map(|s| s.to_string())).collect()).unwrap_or_default()
 }
 
 // ------------------------------------------------------------ messages
@@ -446,7 +448,7 @@ pub fn read_msg<T: for<'de> Deserialize<'de>>(r: &mut impl Read) -> std::io::Res
 /// Send files (8-byte length, then the bytes; a missing file is sent empty).
 pub fn send_files(w: &mut impl Write, files: &[(String, std::path::PathBuf)]) -> std::io::Result<()> {
     for (_, path) in files {
-        let b = std::fs::read(path).unwrap_or_default();
+        let b = crate::os::fs::read(path).unwrap_or_default();
         w.write_all(&(b.len() as u64).to_le_bytes())?;
         w.write_all(&b)?;
     }
@@ -456,7 +458,7 @@ pub fn send_files(w: &mut impl Write, files: &[(String, std::path::PathBuf)]) ->
 /// Receive files into `dir` (names checked: no folders). Recordings are read
 /// past, not kept, on a device that has no use for them.
 pub fn read_files(r: &mut impl Read, dir: &std::path::Path, names: &[String], keep_audio: bool) -> std::io::Result<usize> {
-    let _ = std::fs::create_dir_all(dir);
+    let _ = crate::os::fs::create_dir_all(dir);
     let mut got = 0;
     for n in names {
         let mut len = [0u8; 8];
@@ -475,7 +477,7 @@ pub fn read_files(r: &mut impl Read, dir: &std::path::Path, names: &[String], ke
         r.read_exact(&mut b)?;
         let safe = file_name(n);
         if len > 0 && safe == *n && !safe.starts_with('.') {
-            std::fs::write(dir.join(&safe), &b)?;
+            crate::os::fs::write(dir.join(&safe), &b)?;
             got += 1;
         }
     }
@@ -600,20 +602,20 @@ mod tests {
     /// comes after it arrives whole.
     #[test]
     fn an_unwanted_recording_is_read_past() {
-        let root = std::env::temp_dir().join(format!("palco-audio-{}", new_uid()));
+        let root = crate::os::temp_dir().join(format!("palco-audio-{}", new_uid()));
         let (from, to) = (root.join("a"), root.join("b"));
-        std::fs::create_dir_all(&from).unwrap();
-        std::fs::write(from.join("x.mp3"), vec![7u8; 100_000]).unwrap();
-        std::fs::write(from.join("y.pdf"), b"sheet").unwrap();
+        crate::os::fs::create_dir_all(&from).unwrap();
+        crate::os::fs::write(from.join("x.mp3"), vec![7u8; 100_000]).unwrap();
+        crate::os::fs::write(from.join("y.pdf"), b"sheet").unwrap();
         let names = ["x.mp3".to_string(), "y.pdf".to_string()];
         let mut wire = Vec::new();
         send_files(&mut wire, &names.clone().map(|n| (n.clone(), from.join(n)))).unwrap();
         assert_eq!(read_files(&mut &wire[..], &to, &names, false).unwrap(), 1);
         assert!(!to.join("x.mp3").exists());
-        assert_eq!(std::fs::read(to.join("y.pdf")).unwrap(), b"sheet");
+        assert_eq!(crate::os::fs::read(to.join("y.pdf")).unwrap(), b"sheet");
         assert_eq!(read_files(&mut &wire[..], &to, &names, true).unwrap(), 2);
         assert!(read_files(&mut &wire[..50_000], &to, &names, false).is_err(), "cut short");
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = crate::os::fs::remove_dir_all(&root);
     }
 
     /// The tablet must look for a computer's attachment in its own folder.
@@ -704,9 +706,9 @@ mod tests {
 
     #[test]
     fn messages_and_files_go_through_a_pipe() {
-        let dir = std::env::temp_dir().join(format!("palco-sync-test-{}", new_uid()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("a.pdf"), b"pdf!").unwrap();
+        let dir = crate::os::temp_dir().join(format!("palco-sync-test-{}", new_uid()));
+        crate::os::fs::create_dir_all(&dir).unwrap();
+        crate::os::fs::write(dir.join("a.pdf"), b"pdf!").unwrap();
         let mut buf = Vec::new();
         send_msg(&mut buf, &Hello { version: 1, name: "Tablet".into(), ..Default::default() }).unwrap();
         send_files(&mut buf, &[("a.pdf".into(), dir.join("a.pdf"))]).unwrap();
@@ -715,7 +717,7 @@ mod tests {
         assert_eq!(h.name, "Tablet");
         let out = dir.join("out");
         assert_eq!(read_files(&mut r, &out, &["a.pdf".into()], true).unwrap(), 1);
-        assert_eq!(std::fs::read(out.join("a.pdf")).unwrap(), b"pdf!");
-        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(crate::os::fs::read(out.join("a.pdf")).unwrap(), b"pdf!");
+        let _ = crate::os::fs::remove_dir_all(&dir);
     }
 }

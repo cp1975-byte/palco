@@ -339,7 +339,7 @@ impl Default for Settings {
             tuner_instrument: 0,
             sync_device: String::new(),
             sync_pin: String::new(),
-            sync_serve: cfg!(not(any(target_os = "android", target_os = "ios"))),
+            sync_serve: cfg!(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))),
             sync_last: String::new(),
             sync_last_pin: String::new(),
             sync_auto: false,
@@ -399,7 +399,7 @@ pub struct Library {
 }
 
 pub fn unix_now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    crate::os::time::SystemTime::now().duration_since(crate::os::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Unix seconds -> (year, month, day, hour, minute) in UTC.
@@ -440,7 +440,7 @@ impl Library {
     /// The library file: not there yet (first start), read, or there but unreadable
     /// (then it must not be written over).
     pub fn load_checked(path: &Path) -> Loaded {
-        match std::fs::read_to_string(path) {
+        match crate::os::fs::read_to_string(path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Loaded::Missing,
             Err(e) => Loaded::Unreadable(e.to_string()),
             Ok(d) => match serde_json::from_str(&d) {
@@ -460,11 +460,11 @@ impl Library {
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            crate::os::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(self).unwrap_or_default())?;
-        std::fs::rename(tmp, path)
+        crate::os::fs::write(&tmp, serde_json::to_string_pretty(self).unwrap_or_default())?;
+        crate::os::fs::rename(tmp, path)
     }
 
     pub fn add_song(&mut self, text: String) -> u64 {
@@ -708,11 +708,11 @@ impl Library {
 
     /// Attach a copy: the person's own file stays where it is.
     pub fn attach_copy(&mut self, id: u64, src: &Path, dir: &Path) -> Result<crate::sheet::FileKind, String> {
-        let tmp = std::env::temp_dir().join(format!("palco-in-{}", src.file_name().and_then(|n| n.to_str()).unwrap_or("ficheiro")));
-        std::fs::copy(src, &tmp).map_err(|e| e.to_string())?;
+        let tmp = crate::os::temp_dir().join(format!("palco-in-{}", src.file_name().and_then(|n| n.to_str()).unwrap_or("ficheiro")));
+        crate::os::fs::copy(src, &tmp).map_err(|e| e.to_string())?;
         let r = self.attach(id, &tmp, dir);
         // moved already when it went well, or left behind when it had to be copied
-        let _ = std::fs::remove_file(&tmp);
+        let _ = crate::os::fs::remove_file(&tmp);
         r
     }
 
@@ -731,7 +731,7 @@ impl Library {
             Some((n, rest)) if n.len() >= 12 && n.chars().all(|c| c.is_ascii_digit()) => rest.to_string(),
             _ => raw.clone(),
         };
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        crate::os::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         // keep the extension: it tells what the file is
         let p = Path::new(&name);
         let stem = safe_file_name(p.file_stem().and_then(|s| s.to_str()).unwrap_or("ficheiro"));
@@ -739,12 +739,12 @@ impl Library {
         let file = |n: usize| if n == 1 { format!("{id}-{stem}.{ext}") } else { format!("{id}-{n}-{stem}.{ext}") };
         let mut n = 1;
         let mut dest = dir.join(file(n));
-        while dest.exists() {
+        while crate::os::is_file(&dest) {
             n += 1;
             dest = dir.join(file(n));
         }
-        if std::fs::rename(src, &dest).is_err() {
-            std::fs::copy(src, &dest).map_err(|e| e.to_string())?;
+        if crate::os::fs::rename(src, &dest).is_err() {
+            crate::os::fs::copy(src, &dest).map_err(|e| e.to_string())?;
         }
         let song = self.song_mut(id).ok_or(tr("música não encontrada"))?;
         song.files.push(song::Attachment { name, path: dest.to_string_lossy().into_owned(), kind });
@@ -1250,19 +1250,19 @@ mod tests {
 
     #[test]
     fn a_copy_is_attached_and_the_original_stays() {
-        let base = std::env::temp_dir().join(format!("palco-test-copy-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(&base).unwrap();
+        let base = crate::os::temp_dir().join(format!("palco-test-copy-{}", std::process::id()));
+        let _ = crate::os::fs::remove_dir_all(&base);
+        crate::os::fs::create_dir_all(&base).unwrap();
         let src = base.join("Banda - A minha musica.wav");
-        std::fs::write(&src, b"som").unwrap();
+        crate::os::fs::write(&src, b"som").unwrap();
         let mut lib = Library::default();
         let id = lib.add_song("A\n".into());
         lib.attach_copy(id, &src, &base.join("anexos")).unwrap();
         assert!(src.exists(), "the person's own file was moved");
         let f = &lib.songs.iter().find(|s| s.id == id).unwrap().files[0];
         assert_eq!(f.name, "Banda - A minha musica.wav");
-        assert_eq!(std::fs::read(&f.path).unwrap(), b"som");
-        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(crate::os::fs::read(&f.path).unwrap(), b"som");
+        let _ = crate::os::fs::remove_dir_all(&base);
     }
 
     #[test]

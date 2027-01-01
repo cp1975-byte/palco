@@ -320,13 +320,13 @@ mod tests {
         assert!(text.contains("Tom: A"), "key transposed");
         // PALCO_KEEP_PDF=<file> keeps a copy for trying on a device
         if let Ok(keep) = std::env::var("PALCO_KEEP_PDF") {
-            std::fs::write(keep, &pdf).unwrap();
+            crate::os::fs::write(keep, &pdf).unwrap();
         }
         // the PDF renderer can read it: 2 pages (cover + song)
-        let dir = std::env::temp_dir().join(format!("palco-pdf-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::os::temp_dir().join(format!("palco-pdf-{}", std::process::id()));
+        crate::os::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.pdf");
-        std::fs::write(&path, &pdf).unwrap();
+        crate::os::fs::write(&path, &pdf).unwrap();
         assert_eq!(crate::sheet::page_count(&path), 2);
         let img = crate::sheet::render(&path, 1, 400, false, false).unwrap();
         assert_eq!(img.size[0], 400);
@@ -340,7 +340,7 @@ mod tests {
         let pic = image::open(&png).unwrap();
         assert_eq!(pic.width(), 300);
         assert!(pic.height() > 2 * 400, "{}", pic.height());
-        let _ = std::fs::remove_dir_all(dir);
+        let _ = crate::os::fs::remove_dir_all(dir);
     }
 
     #[test]

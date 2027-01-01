@@ -45,6 +45,8 @@ enum Cmd {
 
 pub struct Player {
     _stream: cpal::Stream,
+    #[cfg(target_arch = "wasm32")]
+    feeder: std::cell::RefCell<Feeder>,
     sh: Arc<Shared>,
     tx: Sender<Cmd>,
     rate: u32,
@@ -151,7 +153,13 @@ impl Player {
             s2.played.fetch_add(n, Ordering::Relaxed);
         };
         let err = |e| eprintln!("player: {e}");
-        let conf: cpal::StreamConfig = cfg.clone().into();
+        #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
+        let mut conf: cpal::StreamConfig = cfg.clone().into();
+        // In a page, sound and drawing share one thread: leave room for a slow frame.
+        #[cfg(target_arch = "wasm32")]
+        {
+            conf.buffer_size = cpal::BufferSize::Fixed(4096);
+        }
         let stream = match cfg.sample_format() {
             cpal::SampleFormat::F32 => dev.build_output_stream(&conf, move |d: &mut [f32], _| write(d), err, None),
             cpal::SampleFormat::I16 => {
@@ -175,9 +183,30 @@ impl Player {
         stream.play().map_err(|e| e.to_string())?;
         let (tx, rx) = channel();
         let error = Arc::new(Mutex::new(None));
-        let (s3, e3) = (sh.clone(), error.clone());
-        std::thread::spawn(move || worker(rx, s3, rate, e3));
-        Ok(Self { _stream: stream, sh, tx, rate, loaded: None, error })
+        let feeder = Feeder { rx, sh: sh.clone(), out_rate: rate, error: error.clone(), src: None, buf: Vec::new() };
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::spawn(move || worker(feeder));
+        Ok(Self {
+            _stream: stream,
+            sh,
+            tx,
+            rate,
+            loaded: None,
+            error,
+            #[cfg(target_arch = "wasm32")]
+            feeder: std::cell::RefCell::new(feeder),
+        })
+    }
+
+    /// A browser has no thread to read the track ahead: a little in every frame.
+    #[cfg(target_arch = "wasm32")]
+    pub fn pump(&self) {
+        let mut f = self.feeder.borrow_mut();
+        for _ in 0..40 {
+            if !matches!(f.step(false), Fed::More) {
+                return;
+            }
+        }
     }
 
     /// Get a track ready (paused at the start).
@@ -268,7 +297,7 @@ pub fn open_source(path: &Path, out_rate: u32) -> Result<(Source, f32), String> 
     use symphonia::core::io::MediaSourceStream;
     use symphonia::core::meta::MetadataOptions;
     use symphonia::core::probe::Hint;
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let file = crate::os::fs::File::open(path).map_err(|e| e.to_string())?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
@@ -367,22 +396,42 @@ impl Resample {
     }
 }
 
-fn worker(rx: Receiver<Cmd>, sh: Arc<Shared>, out_rate: u32, error: Arc<Mutex<Option<String>>>) {
-    let mut src: Option<Source> = None;
-    let ahead = (AHEAD_S * out_rate as f32) as usize;
-    let mut buf = Vec::new();
-    loop {
+struct Feeder {
+    rx: Receiver<Cmd>,
+    sh: Arc<Shared>,
+    out_rate: u32,
+    error: Arc<Mutex<Option<String>>>,
+    src: Option<Source>,
+    buf: Vec<[f32; 2]>,
+}
+
+enum Fed {
+    /// did something: there may be more
+    More,
+    /// enough sound is ready, or nothing to do
+    Enough,
+    /// the player is gone
+    Over,
+}
+
+impl Feeder {
+    /// One command, or one piece of sound. `wait`: sleep until a command comes when there is
+    /// nothing else to do (on a thread of its own).
+    fn step(&mut self, wait: bool) -> Fed {
+        let Feeder { rx, sh, out_rate, error, src, buf } = self;
+        let out_rate = *out_rate;
+        let ahead = (AHEAD_S * out_rate as f32) as usize;
         // commands first
-        let cmd = if src.is_some() && !sh.ended.load(Ordering::Relaxed) {
+        let cmd = if !wait || src.is_some() && !sh.ended.load(Ordering::Relaxed) {
             match rx.try_recv() {
                 Ok(c) => Some(c),
                 Err(std::sync::mpsc::TryRecvError::Empty) => None,
-                Err(_) => return,
+                Err(_) => return Fed::Over,
             }
         } else {
             match rx.recv() {
                 Ok(c) => Some(c),
-                Err(_) => return,
+                Err(_) => return Fed::Over,
             }
         };
         match cmd {
@@ -396,20 +445,20 @@ fn worker(rx: Receiver<Cmd>, sh: Arc<Shared>, out_rate: u32, error: Arc<Mutex<Op
                 match open_source(&p, out_rate) {
                     Ok((s, total)) => {
                         setf(&sh.total_bits, total);
-                        src = Some(s);
+                        *src = Some(s);
                         if let Ok(mut e) = error.lock() {
                             *e = None;
                         }
                     }
                     Err(e) => {
-                        src = None;
+                        *src = None;
                         setf(&sh.total_bits, 0.0);
                         if let Ok(mut x) = error.lock() {
                             *x = Some(e);
                         }
                     }
                 }
-                continue;
+                return Fed::More;
             }
             Some(Cmd::Seek(t)) => {
                 if let Some(s) = src.as_mut() {
@@ -421,25 +470,27 @@ fn worker(rx: Receiver<Cmd>, sh: Arc<Shared>, out_rate: u32, error: Arc<Mutex<Op
                     setf(&sh.base_bits, at);
                     sh.ended.store(false, Ordering::Relaxed);
                 }
-                continue;
+                return Fed::More;
             }
             Some(Cmd::Unload) => {
-                src = None;
+                *src = None;
                 if let Ok(mut q) = sh.queue.lock() {
                     q.clear();
                 }
-                continue;
+                return Fed::More;
             }
             None => {}
         }
-        let Some(s) = src.as_mut() else { continue };
+        let Some(s) = src.as_mut() else { return Fed::Enough };
+        if sh.ended.load(Ordering::Relaxed) {
+            return Fed::Enough;
+        }
         let queued = sh.queue.lock().map(|q| q.len()).unwrap_or(0);
         if queued >= ahead {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            continue;
+            return Fed::Enough;
         }
         buf.clear();
-        match s.next(&mut buf) {
+        match s.next(buf) {
             Some(()) => {
                 if let Ok(mut q) = sh.queue.lock() {
                     q.extend(buf.iter().copied());
@@ -448,6 +499,18 @@ fn worker(rx: Receiver<Cmd>, sh: Arc<Shared>, out_rate: u32, error: Arc<Mutex<Op
             None => {
                 sh.ended.store(true, Ordering::Relaxed);
             }
+        }
+        Fed::More
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn worker(mut f: Feeder) {
+    loop {
+        match f.step(true) {
+            Fed::More => {}
+            Fed::Enough => std::thread::sleep(std::time::Duration::from_millis(20)),
+            Fed::Over => return,
         }
     }
 }
@@ -484,13 +547,13 @@ mod tests {
             b.extend_from_slice(&v.to_le_bytes());
             b.extend_from_slice(&v.to_le_bytes());
         }
-        std::fs::write(path, b).unwrap();
+        crate::os::fs::write(path, b).unwrap();
     }
 
     #[test]
     fn decodes_and_resamples_a_wav() {
-        let dir = std::env::temp_dir().join(format!("palco-wav-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::os::temp_dir().join(format!("palco-wav-{}", std::process::id()));
+        crate::os::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("t.wav");
         wav(&p, 44_100, 1.0, 440.0);
         let (mut s, total) = open_source(&p, 48_000).unwrap();
@@ -504,7 +567,7 @@ mod tests {
         // seek to the middle
         let at = s.seek(0.5);
         assert!((at - 0.5).abs() < 0.05, "{at}");
-        let _ = std::fs::remove_dir_all(dir);
+        let _ = crate::os::fs::remove_dir_all(dir);
     }
 
     #[test]

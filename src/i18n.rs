@@ -227,12 +227,12 @@ mod tests {
         }
         let mut dirs = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
         while let Some(d) = dirs.pop() {
-            for e in std::fs::read_dir(d).unwrap().flatten() {
+            for e in crate::os::fs::read_dir(d).unwrap().flatten() {
                 let p = e.path();
                 if p.is_dir() {
                     dirs.push(p);
                 } else if p.file_name().is_some_and(|n| n == "panels.rs") || p.parent().is_some_and(|d| d.ends_with("app")) {
-                    let text = std::fs::read_to_string(&p).unwrap();
+                    let text = crate::os::fs::read_to_string(&p).unwrap();
                     let code = text.split("#[cfg(test)]\nmod tests").next().unwrap();
                     used.extend(code.lines().map(|l| l.split("//").next().unwrap()).flat_map(str::chars));
                 }
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn no_text_is_left_untranslated() {
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-            for e in std::fs::read_dir(dir).unwrap().flatten() {
+            for e in crate::os::fs::read_dir(dir).unwrap().flatten() {
                 let p = e.path();
                 if p.is_dir() {
                     walk(&p, out);
@@ -265,7 +265,7 @@ mod tests {
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
         let mut missing = Vec::new();
         for f in files {
-            let src = std::fs::read_to_string(&f).unwrap();
+            let src = crate::os::fs::read_to_string(&f).unwrap();
             for start in ["tr(\"", "tf!(\""] {
                 for (at, _) in src.match_indices(start) {
                     // `foo_tr("` is another function.

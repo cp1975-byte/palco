@@ -7,7 +7,7 @@ use crate::i18n::tr;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use crate::os::time::Duration;
 
 // ---------------------------------------------------------------- tuner constants
 
@@ -524,14 +524,14 @@ impl TunerIn {
     }
 
     fn spawn_analysis(sh: Arc<TunerShared>, rate: f32) {
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             while !sh.stop.load(Ordering::Relaxed) {
                 let w = Self::window(&sh);
                 let p = analyze(&w, rate);
                 if let Ok(mut l) = sh.latest.lock() {
                     *l = p;
                 }
-                std::thread::sleep(Duration::from_millis(TUNER_ANALYSIS_MS));
+                crate::os::thread::sleep(Duration::from_millis(TUNER_ANALYSIS_MS));
             }
         });
     }
@@ -573,7 +573,7 @@ pub fn wav_header(rate: u32, frames: u32) -> [u8; 44] {
 pub struct Recorder {
     _stream: cpal::Stream,
     tx: Option<std::sync::mpsc::Sender<Vec<i16>>>,
-    writer: Option<std::thread::JoinHandle<std::io::Result<u32>>>,
+    writer: Option<crate::os::thread::JoinHandle<std::io::Result<u32>>>,
     frames: Arc<std::sync::atomic::AtomicU64>,
     level_bits: Arc<std::sync::atomic::AtomicU32>,
     pub rate: u32,
@@ -590,12 +590,12 @@ impl Recorder {
         let rate = cfg.sample_rate().0;
         let channels = cfg.channels().max(1) as usize;
         if let Some(d) = path.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+            crate::os::fs::create_dir_all(d).map_err(|e| e.to_string())?;
         }
-        let mut file = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| e.to_string())?);
+        let mut file = std::io::BufWriter::new(crate::os::fs::File::create(path).map_err(|e| e.to_string())?);
         file.write_all(&wav_header(rate, 0)).map_err(|e| e.to_string())?;
         let (tx, rx) = std::sync::mpsc::channel::<Vec<i16>>();
-        let writer = std::thread::spawn(move || -> std::io::Result<u32> {
+        let writer = crate::os::thread::spawn(move || -> std::io::Result<u32> {
             let mut n: u32 = 0;
             for chunk in rx {
                 for v in &chunk {
@@ -847,15 +847,15 @@ mod tests {
 
     #[test]
     fn wav_header_reads_back() {
-        let dir = std::env::temp_dir().join(format!("palco-wavhdr-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::os::temp_dir().join(format!("palco-wavhdr-{}", std::process::id()));
+        crate::os::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("t.wav");
         let mut bytes = wav_header(44_100, 4410).to_vec();
         bytes.extend((0..4410).flat_map(|i| (((i as f32 * 0.06).sin() * 9000.0) as i16).to_le_bytes()));
-        std::fs::write(&p, bytes).unwrap();
+        crate::os::fs::write(&p, bytes).unwrap();
         let (_src, total) = crate::player::open_source(&p, 48_000).unwrap();
         assert!((total - 0.1).abs() < 0.01, "{total}");
-        std::fs::remove_dir_all(&dir).ok();
+        crate::os::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

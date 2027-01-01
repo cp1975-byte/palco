@@ -209,7 +209,7 @@ mod tests {
     #[ignore]
     fn keys_in_a_real_library() {
         let path = std::env::var("PALCO_CHECK_LIBRARY").expect("PALCO_CHECK_LIBRARY");
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&crate::os::fs::read_to_string(path).unwrap()).unwrap();
         let (mut all, mut stated, mut same, mut relative, mut none) = (0, 0, 0, 0, 0);
         for s in v["songs"].as_array().unwrap() {
             let p = parse(s["text"].as_str().unwrap());

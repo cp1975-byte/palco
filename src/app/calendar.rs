@@ -344,7 +344,7 @@ impl PalcoApp {
 
     fn leave_for_song(&mut self) {
         self.panel = None;
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         {
             self.studio.open = false;
         }

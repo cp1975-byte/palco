@@ -911,7 +911,7 @@ mod tests {
     #[ignore]
     fn real_onsong_backup() {
         let p = std::env::var("PALCO_ONSONG_BACKUP").unwrap();
-        let imp = from_bytes(&p, &std::fs::read(&p).unwrap());
+        let imp = from_bytes(&p, &crate::os::fs::read(&p).unwrap());
         for t in &imp.songs {
             let s = crate::song::parse(t);
             println!("song: {} / {} / key {:?} / {} lines", s.meta.title, s.meta.artist, s.meta.key, t.lines().count());
@@ -927,7 +927,7 @@ mod tests {
     #[ignore]
     fn real_songbookpro_backup() {
         let p = std::env::var("PALCO_SBP").expect("PALCO_SBP");
-        let imp = from_bytes("x.sbpbackup", &std::fs::read(p).unwrap());
+        let imp = from_bytes("x.sbpbackup", &crate::os::fs::read(p).unwrap());
         let keyed = imp.songs.iter().filter(|t| crate::song::parse(t).meta.key.is_some()).count();
         let sectioned = imp.songs.iter().filter(|t| crate::song::parse(t).blocks.iter().any(|b| matches!(b, crate::song::Block::Section(_)))).count();
         eprintln!("songs {} with key {keyed} with sections {sectioned} shifts {} notes {} set keys {}", imp.songs.len(), imp.shifts.len(), imp.notes.len(), imp.set_keys.len());

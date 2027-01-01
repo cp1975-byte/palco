@@ -133,15 +133,15 @@ onresize=fit;poll();
 </script></body></html>"#;
 
 fn serve(listener: TcpListener, shared: Arc<Mutex<String>>, stop: Arc<std::sync::atomic::AtomicBool>) {
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         for conn in listener.incoming() {
             if stop.load(std::sync::atomic::Ordering::Relaxed) {
                 break;
             }
             let Ok(mut c) = conn else { continue };
             let shared = shared.clone();
-            std::thread::spawn(move || {
-                let _ = c.set_read_timeout(Some(std::time::Duration::from_secs(3)));
+            crate::os::thread::spawn(move || {
+                let _ = c.set_read_timeout(Some(crate::os::time::Duration::from_secs(3)));
                 let mut buf = [0u8; 2048];
                 let n = c.read(&mut buf).unwrap_or(0);
                 let req = String::from_utf8_lossy(&buf[..n]);
@@ -294,7 +294,7 @@ impl PalcoApp {
             }
             self.present.last = screen;
         }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         if self.present.window && !self.shot_mode {
             let (mode, slide, title) = (self.present.mode, self.present.slides.get(self.present.idx).cloned(), self.present.last.title.clone());
             let mut closed = false;
@@ -335,7 +335,7 @@ impl PalcoApp {
                 self.present.window = false;
             }
         }
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
         let _ = ctx;
     }
 
@@ -403,7 +403,7 @@ impl PalcoApp {
                 self.present_stop();
             }
         }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         {
             toggle_row(ui, tr("Janela de projeção neste computador"), &mut self.present.window);
             ui.label(RichText::new(tr("Arraste a janela para o ecrã do projetor; duplo clique = ecrã inteiro; clique ou → = slide seguinte.")).size(12.0).color(DARK_LABEL));

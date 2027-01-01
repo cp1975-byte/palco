@@ -33,7 +33,7 @@ impl LyricSearch {
         let r = match rx.try_recv() {
             Ok(r) => r,
             Err(std::sync::mpsc::TryRecvError::Empty) => {
-                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                ctx.request_repaint_after(crate::os::time::Duration::from_millis(100));
                 return false;
             }
             Err(_) => Ok(Vec::new()),

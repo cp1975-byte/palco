@@ -8,7 +8,7 @@ use super::backup::{backup_zip, BACKUP_EXT};
 use super::*;
 use crate::widgets::*;
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::{Duration, Instant};
+use crate::os::time::{Duration, Instant};
 
 const DAY: u64 = 24 * 3600;
 
@@ -53,12 +53,12 @@ fn copy_file() -> String {
 /// new one is complete.
 fn write_copy(lib: &Library, dir: &Path) -> Result<PathBuf, String> {
     let bytes = backup_zip(lib)?;
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    crate::os::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let to = dir.join(copy_file());
     let part = dir.join(format!("{}.parte", copy_file()));
-    std::fs::write(&part, &bytes).map_err(|e| e.to_string())?;
-    if let Err(e) = std::fs::rename(&part, &to) {
-        let _ = std::fs::remove_file(&part);
+    crate::os::fs::write(&part, &bytes).map_err(|e| e.to_string())?;
+    if let Err(e) = crate::os::fs::rename(&part, &to) {
+        let _ = crate::os::fs::remove_file(&part);
         return Err(e.to_string());
     }
     Ok(to)
@@ -78,6 +78,9 @@ fn cloud_folders() -> Vec<(String, PathBuf)> {
             out.push((name.to_string(), p));
         }
     };
+    #[cfg(target_arch = "wasm32")]
+    let home: Option<PathBuf> = None;
+    #[cfg(not(target_arch = "wasm32"))]
     let home = dirs::home_dir();
     if cfg!(windows) {
         for l in b'D'..=b'Z' {
@@ -95,7 +98,7 @@ fn cloud_folders() -> Vec<(String, PathBuf)> {
     }
     for base in [std::env::var_os("LOCALAPPDATA"), std::env::var_os("APPDATA")].into_iter().flatten().map(PathBuf::from).chain(home.iter().map(|h| h.join(".dropbox"))) {
         for f in [base.join("Dropbox").join("info.json"), base.join("info.json")] {
-            if let Some(p) = std::fs::read_to_string(f).ok().and_then(|t| dropbox_folder(&t)) {
+            if let Some(p) = crate::os::fs::read_to_string(f).ok().and_then(|t| dropbox_folder(&t)) {
                 add("Dropbox", p);
             }
         }
@@ -106,7 +109,7 @@ fn cloud_folders() -> Vec<(String, PathBuf)> {
     // a Mac keeps them all in one place: "GoogleDrive-name@mail", "Dropbox", "OneDrive-Personal"
     if let (true, Some(h)) = (cfg!(target_os = "macos"), &home) {
         add("iCloud Drive", h.join("Library/Mobile Documents/com~apple~CloudDocs"));
-        for e in std::fs::read_dir(h.join("Library/CloudStorage")).into_iter().flatten().flatten() {
+        for e in crate::os::fs::read_dir(h.join("Library/CloudStorage")).into_iter().flatten().flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
             if n.starts_with("GoogleDrive") {
                 for d in DRIVE {
@@ -147,7 +150,7 @@ impl PalcoApp {
         if self.auto_copy.failed.is_some_and(|t| t.elapsed() < Duration::from_secs(1800)) {
             return;
         }
-        let changed = self.data_file.as_ref().and_then(|p| std::fs::metadata(p).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+        let changed = self.data_file.as_ref().and_then(|p| crate::os::fs::metadata(p).ok()?.modified().ok()?.duration_since(crate::os::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
         // an empty library never replaces a good copy by itself
         if !self.lib.songs.is_empty() && due(self.lib.settings.copy_last, changed, library::unix_now()) {
             self.auto_copy_start();
@@ -160,9 +163,9 @@ impl PalcoApp {
         }
         let lib = self.lib.clone();
         // Android: made here first, then written over the chosen file
-        let dir = if cfg!(any(target_os = "android", target_os = "ios")) { self.files_dir().join("copias") } else { PathBuf::from(&self.lib.settings.copy_to) };
+        let dir = if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { self.files_dir().join("copias") } else { PathBuf::from(&self.lib.settings.copy_to) };
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let _ = tx.send(write_copy(&lib, &dir));
         });
         self.auto_copy.making = Some(rx);
@@ -187,7 +190,7 @@ impl PalcoApp {
     fn auto_copy_answers(&mut self, ctx: &egui::Context, now: f64) {
         if let Some(rx) = self.auto_copy.making.take() {
             match rx.try_recv() {
-                Ok(Ok(file)) if cfg!(any(target_os = "android", target_os = "ios")) => {
+                Ok(Ok(file)) if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) => {
                     self.next_token += 1;
                     if crate::ime::rewrite(self.next_token, &file.to_string_lossy(), &self.lib.settings.copy_to) {
                         self.auto_copy.writing = Some(self.next_token);
@@ -253,7 +256,7 @@ impl PalcoApp {
             crate::ime::FileEvent::Saved(t, ok) if self.auto_copy.writing == Some(*t) => {
                 self.auto_copy.writing = None;
                 // our own copy, made to be sent, is not kept
-                let _ = std::fs::remove_file(self.files_dir().join("copias").join(copy_file()));
+                let _ = crate::os::fs::remove_file(self.files_dir().join("copias").join(copy_file()));
                 self.auto_copy_done(if *ok { Ok(()) } else { Err(tr("Não foi possível escrever nesse sítio").into()) }, now);
                 true
             }
@@ -295,7 +298,7 @@ impl PalcoApp {
 
     fn auto_copy_off(&mut self, ui: &mut Ui, now: f64) {
         let _ = now;
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
         card(ui, |ui| {
             let row = option_row(ui, Icon::Cloud, SECONDARY, tr("Escolher Google Drive, Dropbox…"), tr("Escolha o sítio uma vez; depois a cópia vai sozinha"), "›");
             if row.clicked() {
@@ -305,11 +308,11 @@ impl PalcoApp {
                 }
             }
         });
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         {
             if self.auto_copy.places.is_none() && self.auto_copy.looking.is_none() {
                 let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::spawn(move || {
+                crate::os::thread::spawn(move || {
                     let _ = tx.send(cloud_folders());
                 });
                 self.auto_copy.looking = Some(rx);
@@ -330,7 +333,7 @@ impl PalcoApp {
                 let row = option_row(ui, Icon::Books, SECONDARY, tr("Escolher pasta…"), about, "›");
                 if row.clicked() && self.auto_copy.choosing.is_none() && !self.shot_mode {
                     let (tx, rx) = std::sync::mpsc::channel();
-                    std::thread::spawn(move || {
+                    crate::os::thread::spawn(move || {
                         let _ = tx.send(rfd::FileDialog::new().pick_folder());
                     });
                     self.auto_copy.choosing = Some(rx);
@@ -356,8 +359,8 @@ mod tests {
 
     #[test]
     fn the_copy_in_the_folder_brings_everything_back() {
-        let dir = std::env::temp_dir().join(format!("palco-autocopy-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::os::temp_dir().join(format!("palco-autocopy-{}", std::process::id()));
+        let _ = crate::os::fs::remove_dir_all(&dir);
         let cloud = dir.join("Dropbox").join("Palco");
         let mut lib = Library::default();
         for i in 0..3 {
@@ -368,13 +371,13 @@ mod tests {
         // a second one takes the place of the first, and leaves nothing half done
         lib.add_song("Outra\n\n[G]la\n".into());
         assert_eq!(write_copy(&lib, &cloud).unwrap(), file);
-        assert_eq!(std::fs::read_dir(&cloud).unwrap().count(), 1);
-        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(crate::os::fs::read_dir(&cloud).unwrap().count(), 1);
+        let bytes = crate::os::fs::read(&file).unwrap();
         let back = unpack_backup(&bytes, &dir.join("voltou")).unwrap();
         assert_eq!(back.songs.len(), 4);
         // where this device keeps its copy does not travel with it
         assert!(back.settings.copy_to.is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = crate::os::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -401,11 +404,11 @@ mod tests {
         let file = write_copy(&lib, &dir).unwrap();
         lib.add_song("Outra\n\n[G]la\n".into());
         let again = write_copy(&lib, &dir);
-        let back = std::fs::read(&file).ok().and_then(|b| unpack_backup(&b, &std::env::temp_dir().join("palco-cloud-back")));
-        let files = std::fs::read_dir(&dir).unwrap().count();
-        std::fs::remove_file(&file).unwrap();
-        std::fs::remove_dir(&dir).unwrap();
-        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("palco-cloud-back"));
+        let back = crate::os::fs::read(&file).ok().and_then(|b| unpack_backup(&b, &crate::os::temp_dir().join("palco-cloud-back")));
+        let files = crate::os::fs::read_dir(&dir).unwrap().count();
+        crate::os::fs::remove_file(&file).unwrap();
+        crate::os::fs::remove_dir(&dir).unwrap();
+        let _ = crate::os::fs::remove_dir_all(crate::os::temp_dir().join("palco-cloud-back"));
         assert_eq!((again.unwrap(), files, back.unwrap().songs.len()), (file, 1, 2));
     }
 }

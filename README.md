@@ -21,13 +21,16 @@ A manual inside the app explains everything it does: Palco offers it on first st
 |---|---|---|---|
 | ![song](screenshots/song.png) | ![library](screenshots/library.png) | ![stage](screenshots/stage-mode.png) | ![settings](screenshots/settings-french.png) |
 
-Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer; for the Mac (macOS 14 or newer with an Apple chip, macOS 13.4 with Intel) the `-mac.dmg`; for iPhone and iPad (iOS 15 or newer) the `-iphone-ipad.ipa` (see [iPhone and iPad](#iphone-and-ipad)).
+Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer; for the Mac (macOS 14 or newer with an Apple chip, macOS 13.4 with Intel) the `-mac.dmg`; for iPhone and iPad (iOS 15 or newer) the `-iphone-ipad.ipa` ([step by step](docs/iphone.md)).
+
+**On an iPhone or iPad without a computer**: open <https://cp1975-byte.github.io/palco/> in Safari, then Share ▸ Add to Home Screen. It is the [web version](#web-version), free and with nothing to renew.
 
 ## What's new
 
 ### 0.12.0
 
 - **Mac, iPhone and iPad**: the same Palco, with the same library. On the Mac with the AI Studio; on the iPhone and iPad with the system's own file, share and print screens, page-turning pedals, and songs opened straight from other apps.
+- **Web version** for iPhone and iPad: installed from Safari in a minute, works without internet. Without what a page cannot do: sync, band, MIDI, tuner, recording, video, importing from sites and the AI Studio.
 - **Every computer syncs with every phone and tablet**: Windows, Mac or Linux on one side, Android, iPhone or iPad on the other.
 - **Computers set to light mode**: words and boxes that could hardly be read on a Mac or PC with light colours keep Palco's own.
 - **Devices found on more networks**: besides announcing themselves, computers and band leaders now answer whoever asks, so they are found where the router blocks announcements, and on the iPhone, which cannot hear them. Both devices need this version.
@@ -300,12 +303,22 @@ published one, so macOS asks for a confirmation the first time (System Settings 
 
 Apple only lets in apps signed by someone's Apple ID, and the `.ipa` carries no signature. Install it with
 [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), from a Windows PC or a Mac, with your own Apple ID:
-with a free one it has to be renewed every 7 days. TestFlight and the App Store need a paid Apple developer account.
+with a free one it has to be renewed every 7 days. Every step is in [docs/iphone.md](docs/iphone.md). TestFlight and the App Store need a paid Apple developer account.
 
 Drawn with wgpu (Metal). What only the system can do is in `apple/PalcoApple.m` (shared with the Mac), called from
 `src/apple.rs`. An app may not use broadcasts on an iPhone without a permission from Apple, so devices are found by
 asking each address of the network (UDP 48733, `ask_around` in `src/app/connect.rs`).
 `.github/workflows/apple.yml` builds both on GitHub's Macs, opens the app in the simulators and syncs a Mac with an iPhone.
+
+## Web version
+
+    ./packaging/web/make-web.sh                  # -> dist/web, to put on any https site
+    python3 -m http.server -d dist/web 8000      # try it: http://localhost:8000
+
+Needs Rust with the `wasm32-unknown-unknown` target, clang, python3 with Pillow and `wasm-bindgen-cli`. It is the same
+program in a page (WebGL): `src/web.rs` and `web/palco.js` talk to the browser, `src/os.rs` stands in for files, and the
+library is kept in the browser of that device (IndexedDB); nothing is sent anywhere. `.github/workflows/web.yml` builds it,
+uses it in WebKit and Chrome, opens it in Safari on a simulated iPhone, and puts it in the `gh-pages` branch.
 
 ## Computer: AI Studio and sync
 

@@ -471,7 +471,11 @@ mod imp {
 #[path = "apple.rs"]
 mod imp;
 
-#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "ios")))]
+#[cfg(target_arch = "wasm32")]
+#[path = "web.rs"]
+mod imp;
+
+#[cfg(not(any(target_os = "android", target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
 mod imp {
     use eframe::egui;
     pub fn init(_ctx: &egui::Context) {}
@@ -575,6 +579,15 @@ pub fn insets() -> [f32; 4] {
     imp::insets()
 }
 
+/// The same in the web version.
+#[cfg(target_arch = "wasm32")]
+pub fn insets() -> [f32; 4] {
+    imp::edges()
+}
+
+#[cfg(target_arch = "wasm32")]
+pub use imp::{ask_paste, on_touch, pasted, random};
+
 /// iPhone and iPad: the system's clipboard (egui has none there).
 #[cfg(target_os = "ios")]
 pub mod clipboard {
@@ -656,6 +669,9 @@ pub enum FileEvent {
 /// Android: open the system file picker for these MIME types (comma separated).
 /// The answer arrives later through `take_file_events`. False on a computer.
 pub fn pick(token: i64, mimes: &str, many: bool) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return imp::pick_files(token, mimes, many);
+    #[cfg(not(target_arch = "wasm32"))]
     imp::pick(token, mimes, many)
 }
 

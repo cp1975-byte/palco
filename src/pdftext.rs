@@ -698,7 +698,7 @@ mod tests {
     #[ignore]
     fn dump_pdf() {
         let p = std::env::var("PALCO_PDF").expect("PALCO_PDF");
-        let b = std::fs::read(p).unwrap();
+        let b = crate::os::fs::read(p).unwrap();
         if let Some((lines, paths, unk, known)) = read_lines(&b) {
             eprintln!("paths {paths} unknown {unk} known {known}");
             for l in &lines {

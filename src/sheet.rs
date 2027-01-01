@@ -40,7 +40,7 @@ pub const MIME_SONGS: &str = "*/*";
 pub fn page_count(path: &Path) -> usize {
     match kind_of(path) {
         FileKind::Image => 1,
-        FileKind::Pdf => std::fs::read(path).ok().and_then(|b| hayro::hayro_syntax::Pdf::new(b).ok()).map(|p| p.pages().len()).unwrap_or(0),
+        FileKind::Pdf => crate::os::fs::read(path).ok().and_then(|b| hayro::hayro_syntax::Pdf::new(b).ok()).map(|p| p.pages().len()).unwrap_or(0),
         _ => 0,
     }
 }
@@ -50,7 +50,7 @@ pub fn page_size(path: &Path, page: usize) -> Option<(f32, f32)> {
     match kind_of(path) {
         FileKind::Image => image::image_dimensions(path).ok().map(|(w, h)| (w as f32, h as f32)),
         FileKind::Pdf => {
-            let pdf = hayro::hayro_syntax::Pdf::new(std::fs::read(path).ok()?).ok()?;
+            let pdf = hayro::hayro_syntax::Pdf::new(crate::os::fs::read(path).ok()?).ok()?;
             let p = pdf.pages().get(page)?;
             Some(p.render_dimensions())
         }
@@ -80,7 +80,7 @@ pub fn pdf_to_png(pdf: &Path, png: &Path, width: u32) -> Result<(), String> {
         y0 += p.size[1];
     }
     if let Some(d) = png.parent() {
-        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        crate::os::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
     out.save_with_format(png, image::ImageFormat::Png).map_err(|e| e.to_string())
 }
@@ -112,7 +112,7 @@ fn render_pdf(path: &Path, page: usize, width: u32) -> Result<ColorImage, String
     use hayro::hayro_interpret::InterpreterSettings;
     use hayro::vello_cpu::color::palette::css::WHITE;
     use hayro::{PixmapSettings, RenderCache, RenderSettings};
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let bytes = crate::os::fs::read(path).map_err(|e| e.to_string())?;
     let pdf = hayro::hayro_syntax::Pdf::new(bytes).map_err(|_| tr("PDF ilegível").to_string())?;
     let pages = pdf.pages();
     let p = pages.get(page).ok_or(tr("página inexistente"))?;

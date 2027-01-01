@@ -55,7 +55,7 @@ pub(crate) struct ConnState {
     /// a panel with the list of devices is open until about this moment (unix seconds)
     ask_until: Arc<std::sync::atomic::AtomicU64>,
     /// this device's networks, looked up at most once a second
-    nets: Option<(std::time::Instant, Vec<Net>)>,
+    nets: Option<(crate::os::time::Instant, Vec<Net>)>,
     pub ip_text: String,
     pub take_songs: bool,
     pub status: String,
@@ -65,9 +65,9 @@ pub(crate) struct ConnState {
     seen_msg: u64,
     // MIDI
     midi_started: bool,
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
     midi_in: Vec<midir::MidiInputConnection<()>>,
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
     midi_out: Vec<midir::MidiOutputConnection>,
     midi_rx: Option<Receiver<Vec<u8>>>,
     pub midi_devices: Vec<String>,
@@ -125,7 +125,13 @@ fn usb_name(name: &str) -> bool {
     ["rndis", "usb", "ncm"].iter().any(|p| name.starts_with(p))
 }
 
+#[cfg(target_arch = "wasm32")]
+pub(super) fn networks() -> Vec<Net> {
+    Vec::new()
+}
+
 /// All the networks this device is on now: WiFi, cable, USB…
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn networks() -> Vec<Net> {
     let Ok(list) = if_addrs::get_if_addrs() else { return Vec::new() };
     list.iter()
@@ -167,18 +173,21 @@ static ANSWERS: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new());
 
 /// Start answering `msg` as `who` ("sync", "band"); `None` stops.
 pub(super) fn answer_as(who: &'static str, msg: Option<String>) {
+    if cfg!(target_arch = "wasm32") {
+        return; // a page cannot listen
+    }
     if let Ok(mut a) = ANSWERS.lock() {
         a.retain(|x| x.0 != who);
         a.extend(msg.map(|m| (who, m)));
     }
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        std::thread::spawn(|| loop {
+        crate::os::thread::spawn(|| loop {
             // taken by another Palco on this computer: try again later
             if let Ok(sock) = UdpSocket::bind(("0.0.0.0", ASK_PORT)) {
                 answer_questions(&sock, || ANSWERS.lock().map(|a| a.iter().map(|x| x.1.clone()).collect()).unwrap_or_default());
             }
-            std::thread::sleep(std::time::Duration::from_secs(10));
+            crate::os::thread::sleep(crate::os::time::Duration::from_secs(10));
         });
     });
 }
@@ -212,6 +221,12 @@ fn hosts(ip: Ipv4Addr, mask: Ipv4Addr) -> Vec<Ipv4Addr> {
     (net.saturating_add(1)..last).filter(|a| *a != ip).map(Ipv4Addr::from).collect()
 }
 
+#[cfg(target_arch = "wasm32")]
+fn local_hosts() -> Vec<Ipv4Addr> {
+    Vec::new()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn local_hosts() -> Vec<Ipv4Addr> {
     let Ok(list) = if_addrs::get_if_addrs() else { return Vec::new() };
     list.iter()
@@ -224,22 +239,22 @@ fn local_hosts() -> Vec<Ipv4Addr> {
 }
 
 /// Ask `to` (each address, one by one) who is there, and note the answers that come for `wait`.
-fn ask_around(sock: &UdpSocket, to: &[Ipv4Addr], port: u16, wait: std::time::Duration, mut heard: impl FnMut(&str, Ipv4Addr)) {
+fn ask_around(sock: &UdpSocket, to: &[Ipv4Addr], port: u16, wait: crate::os::time::Duration, mut heard: impl FnMut(&str, Ipv4Addr)) {
     for some in to.chunks(32) {
         for a in some {
             let _ = sock.send_to(ASK.as_bytes(), (*a, port));
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        crate::os::thread::sleep(crate::os::time::Duration::from_millis(5));
     }
-    let end = std::time::Instant::now() + wait;
+    let end = crate::os::time::Instant::now() + wait;
     let mut buf = [0u8; 512];
-    while let Some(left) = end.checked_duration_since(std::time::Instant::now()).filter(|d| !d.is_zero()) {
+    while let Some(left) = end.checked_duration_since(crate::os::time::Instant::now()).filter(|d| !d.is_zero()) {
         let _ = sock.set_read_timeout(Some(left));
         match sock.recv_from(&mut buf) {
             Ok((n, std::net::SocketAddr::V4(from))) => heard(&String::from_utf8_lossy(&buf[..n]), *from.ip()),
             Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => return,
             // an address with nobody there may answer so on some systems
-            _ => std::thread::sleep(std::time::Duration::from_millis(5)),
+            _ => crate::os::thread::sleep(crate::os::time::Duration::from_millis(5)),
         }
     }
 }
@@ -247,23 +262,23 @@ fn ask_around(sock: &UdpSocket, to: &[Ipv4Addr], port: u16, wait: std::time::Dur
 /// While a list of devices is on screen: everybody every 10 s, and the ones that
 /// answered every 3 s, so that they stay on the list.
 fn keep_asking(leaders: Found, syncs: Found, until: Arc<std::sync::atomic::AtomicU64>, ctx: egui::Context) {
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         let mut known: std::collections::BTreeSet<Ipv4Addr> = Default::default();
         let mut round = 0u32;
         loop {
             if library::unix_now() > until.load(std::sync::atomic::Ordering::Relaxed) {
                 round = 0;
-                std::thread::sleep(std::time::Duration::from_millis(500));
+                crate::os::thread::sleep(crate::os::time::Duration::from_millis(500));
                 continue;
             }
             // a new socket each time: a phone closes the old one while the app is away
             let Ok(sock) = UdpSocket::bind(("0.0.0.0", 0)) else {
-                std::thread::sleep(std::time::Duration::from_secs(3));
+                crate::os::thread::sleep(crate::os::time::Duration::from_secs(3));
                 continue;
             };
             let to: Vec<Ipv4Addr> = if round % 3 == 0 { local_hosts() } else { known.iter().copied().collect() };
             round = round.wrapping_add(1);
-            ask_around(&sock, &to, ASK_PORT, std::time::Duration::from_secs(3), |msg, from| {
+            ask_around(&sock, &to, ASK_PORT, crate::os::time::Duration::from_secs(3), |msg, from| {
                 known.insert(from);
                 if note_device(msg, from, &leaders, &syncs) {
                     ctx.request_repaint();
@@ -283,7 +298,7 @@ fn note_device(msg: &str, from: impl std::fmt::Display, leaders: &Found, syncs: 
     };
     let port = it.next().unwrap_or("48731");
     let name = it.next().unwrap_or(tr("Líder")).to_string();
-    list.lock().map(|mut l| heard(&mut l, name, format!("{from}:{port}"), std::time::Instant::now())).unwrap_or(false)
+    list.lock().map(|mut l| heard(&mut l, name, format!("{from}:{port}"), crate::os::time::Instant::now())).unwrap_or(false)
 }
 
 /// Leader: accept followers and announce itself every 2 s.
@@ -292,7 +307,7 @@ fn start_leader(name: String, stop: Arc<std::sync::atomic::AtomicBool>, clients:
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     answer_as("band", Some(format!("PALCO1 {LINK_PORT} {name}")));
     let (s1, c1) = (stop.clone(), clients.clone());
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         while !s1.load(std::sync::atomic::Ordering::Relaxed) {
             match listener.accept() {
                 Ok((sock, _)) => {
@@ -301,15 +316,15 @@ fn start_leader(name: String, stop: Arc<std::sync::atomic::AtomicBool>, clients:
                         c.push(sock);
                     }
                 }
-                Err(_) => std::thread::sleep(std::time::Duration::from_millis(200)),
+                Err(_) => crate::os::thread::sleep(crate::os::time::Duration::from_millis(200)),
             }
         }
     });
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         let msg = format!("PALCO1 {LINK_PORT} {name}");
         while !stop.load(std::sync::atomic::Ordering::Relaxed) {
             announce(&msg);
-            std::thread::sleep(std::time::Duration::from_secs(2));
+            crate::os::thread::sleep(crate::os::time::Duration::from_secs(2));
         }
     });
     Ok(())
@@ -326,12 +341,12 @@ pub fn send_state(clients: &Mutex<Vec<TcpStream>>, st: &BandState) -> usize {
 /// Follower: read states from the leader at `addr`.
 fn start_follower(addr: String, stop: Arc<std::sync::atomic::AtomicBool>) -> Receiver<BandState> {
     let (tx, rx) = channel();
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         while !stop.load(std::sync::atomic::Ordering::Relaxed) {
             let target = if addr.contains(':') { addr.clone() } else { format!("{addr}:{LINK_PORT}") };
-            let conn = target.parse().ok().and_then(|a| TcpStream::connect_timeout(&a, std::time::Duration::from_secs(3)).ok());
+            let conn = target.parse().ok().and_then(|a| TcpStream::connect_timeout(&a, crate::os::time::Duration::from_secs(3)).ok());
             if let Some(s) = conn {
-                let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(1)));
+                let _ = s.set_read_timeout(Some(crate::os::time::Duration::from_secs(1)));
                 let mut r = BufReader::new(s);
                 // a message that arrives in pieces (a pause longer than the 1 s read
                 // timeout) is kept until its line ends
@@ -357,20 +372,20 @@ fn start_follower(addr: String, stop: Arc<std::sync::atomic::AtomicBool>) -> Rec
                     }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_secs(2));
+            crate::os::thread::sleep(crate::os::time::Duration::from_secs(2));
         }
     });
     rx
 }
 
 /// Devices heard on the network: name, address, when last heard.
-pub(crate) type Found = Arc<Mutex<Vec<(String, String, std::time::Instant)>>>;
+pub(crate) type Found = Arc<Mutex<Vec<(String, String, crate::os::time::Instant)>>>;
 
 /// Devices announce themselves every 2 s; one silent for this long has gone.
-const GONE_AFTER: std::time::Duration = std::time::Duration::from_secs(9);
+const GONE_AFTER: crate::os::time::Duration = crate::os::time::Duration::from_secs(9);
 
 /// Note an announcement. True when the list on screen changes.
-fn heard(list: &mut Vec<(String, String, std::time::Instant)>, name: String, addr: String, now: std::time::Instant) -> bool {
+fn heard(list: &mut Vec<(String, String, crate::os::time::Instant)>, name: String, addr: String, now: crate::os::time::Instant) -> bool {
     let before = list.len();
     list.retain(|x| x.1 == addr || now.duration_since(x.2) < GONE_AFTER);
     let gone = list.len() != before;
@@ -392,10 +407,10 @@ fn heard(list: &mut Vec<(String, String, std::time::Instant)>, name: String, add
 impl ConnState {
     pub(super) fn nets(&mut self) -> Vec<Net> {
         match &self.nets {
-            Some((at, n)) if at.elapsed() < std::time::Duration::from_secs(1) => n.clone(),
+            Some((at, n)) if at.elapsed() < crate::os::time::Duration::from_secs(1) => n.clone(),
             _ => {
                 let n = networks();
-                self.nets = Some((std::time::Instant::now(), n.clone()));
+                self.nets = Some((crate::os::time::Instant::now(), n.clone()));
                 n
             }
         }
@@ -417,13 +432,13 @@ pub(super) fn device_label(name: &str, addr: &str, usb: bool) -> String {
 
 /// The devices still announcing themselves: (name, address).
 pub(super) fn still_there(found: &Found) -> Vec<(String, String)> {
-    let now = std::time::Instant::now();
+    let now = crate::os::time::Instant::now();
     found.lock().map(|l| l.iter().filter(|x| now.duration_since(x.2) < GONE_AFTER).map(|x| (x.0.clone(), x.1.clone())).collect()).unwrap_or_default()
 }
 
 /// Listen for leaders' and sync computers' announcements.
 fn listen_beacons(leaders: Found, syncs: Found, ctx: egui::Context) {
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         let Ok(sock) = UdpSocket::bind(("0.0.0.0", BEACON_PORT)) else { return };
         let mut buf = [0u8; 512];
         while let Ok((n, from)) = sock.recv_from(&mut buf) {
@@ -536,9 +551,12 @@ impl Dav {
         }
         Dav { base, auth: format!("Basic {}", b64(format!("{user}:{pass}").as_bytes())) }
     }
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+impl Dav {
     fn agent() -> ureq::Agent {
-        ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(60)).build()
+        ureq::AgentBuilder::new().timeout(crate::os::time::Duration::from_secs(60)).build()
     }
 
     fn put(&self, name: &str, body: &[u8]) -> Result<(), String> {
@@ -564,6 +582,20 @@ impl Dav {
     fn mkcol(&self, name: &str) {
         let _ = Self::agent().request("MKCOL", &format!("{}{}", self.base, name)).set("Authorization", &self.auth).call();
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Dav {
+    fn put(&self, _name: &str, _body: &[u8]) -> Result<(), String> {
+        Err(tr("só na app").into())
+    }
+    fn get(&self, _name: &str) -> Result<Option<Vec<u8>>, String> {
+        Err(tr("só na app").into())
+    }
+    fn exists(&self, _name: &str) -> bool {
+        false
+    }
+    fn mkcol(&self, _name: &str) {}
 }
 
 const CLOUD_FILE: &str = "palco-biblioteca.json";
@@ -595,7 +627,7 @@ fn cloud_send(dav: &Dav, mut lib: Library) -> Result<usize, String> {
         for f in &s.files {
             let name = format!("anexos/{}", file_name(&f.path));
             if !dav.exists(&name) {
-                if let Ok(b) = std::fs::read(&f.path) {
+                if let Ok(b) = crate::os::fs::read(&f.path) {
                     dav.put(&name, &b)?;
                     n += 1;
                 }
@@ -692,7 +724,7 @@ impl PalcoApp {
                     self.conn.last_sent = Some(st);
                 }
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(500));
         }
         // follower: show what the leader shows
         if self.conn.role == 2 {
@@ -705,7 +737,7 @@ impl PalcoApp {
             if let Some(st) = last {
                 self.follow(st, now);
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(300));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(300));
         }
         // MIDI in
         let mut msgs: Vec<Vec<u8>> = Vec::new();
@@ -726,7 +758,7 @@ impl PalcoApp {
             self.cloud_finished(r, now);
         }
         if self.conn.cloud_rx.is_some() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(300));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(300));
         }
         if !self.conn.cloud_started && !self.shot_mode {
             self.conn.cloud_started = true;
@@ -742,7 +774,7 @@ impl PalcoApp {
     /// Start hearing the other devices' announcements (once), and keep the
     /// list on screen up to date while a panel shows it.
     pub(super) fn listen_for_devices(&mut self, ctx: &egui::Context) {
-        ctx.request_repaint_after(std::time::Duration::from_secs(2));
+        ctx.request_repaint_after(crate::os::time::Duration::from_secs(2));
         self.conn.ask_until.store(library::unix_now() + 5, std::sync::atomic::Ordering::Relaxed);
         if !self.conn.beacon_listen {
             self.conn.beacon_listen = true;
@@ -921,7 +953,7 @@ impl PalcoApp {
                 self.conn.midi_devices = vec![tr("Este aparelho não tem MIDI").into()];
             }
         }
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
         {
             let (tx, rx) = channel::<Vec<u8>>();
             self.conn.midi_rx = Some(rx);
@@ -958,7 +990,7 @@ impl PalcoApp {
     pub(super) fn midi_send(&mut self, msg: &[u8]) {
         #[cfg(target_os = "android")]
         crate::ime::midi::send(msg);
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
         for c in &mut self.conn.midi_out {
             let _ = c.send(msg);
         }
@@ -986,7 +1018,7 @@ impl PalcoApp {
         if ui.button(tr("Procurar outra vez")).clicked() {
             self.conn.midi_started = false;
             self.conn.pedal_looked = false;
-            #[cfg(not(target_os = "android"))]
+            #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
             {
                 self.conn.midi_in.clear();
                 self.conn.midi_out.clear();
@@ -1049,7 +1081,7 @@ impl PalcoApp {
         let (tx, rx) = channel();
         self.conn.cloud_rx = Some(rx);
         self.conn.cloud_status = tr("A sincronizar…").into();
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let r = match what {
                 1 => cloud_send(&dav, lib).map(CloudDone::Sent),
                 _ => cloud_get(&dav, &have).map(|(l, f)| CloudDone::Got(Box::new(l), f, what == 3)),
@@ -1069,15 +1101,15 @@ impl PalcoApp {
                 self.toast(tr("Biblioteca enviada para a nuvem"), now);
             }
             Ok(CloudDone::Got(other, files, replace)) => {
-                let dir = self.files_dir.clone().unwrap_or_else(|| std::env::temp_dir().join("palco-anexos"));
-                let _ = std::fs::create_dir_all(&dir);
+                let dir = self.files_dir.clone().unwrap_or_else(|| crate::os::temp_dir().join("palco-anexos"));
+                let _ = crate::os::fs::create_dir_all(&dir);
                 for (name, bytes) in &files {
-                    let _ = std::fs::write(dir.join(name), bytes);
+                    let _ = crate::os::fs::write(dir.join(name), bytes);
                 }
                 if replace {
                     if let Some(d) = &self.export_dir {
-                        let _ = std::fs::create_dir_all(d);
-                        let _ = std::fs::write(d.join("palco-antes-da-nuvem.json"), serde_json::to_string_pretty(&self.lib).unwrap_or_default());
+                        let _ = crate::os::fs::create_dir_all(d);
+                        let _ = crate::os::fs::write(d.join("palco-antes-da-nuvem.json"), serde_json::to_string_pretty(&self.lib).unwrap_or_default());
                     }
                     self.sheet.forget();
                     let keep = self.lib.settings.clone();
@@ -1174,12 +1206,12 @@ mod tests {
     fn devices_are_found_by_asking_each_address() {
         let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
         let port = sock.local_addr().unwrap().port();
-        std::thread::spawn(move || answer_questions(&sock, || vec![format!("{} 48732 PC da sala", crate::sync::BEACON), "PALCO1 48731 Teclas".into()]));
+        crate::os::thread::spawn(move || answer_questions(&sock, || vec![format!("{} 48732 PC da sala", crate::sync::BEACON), "PALCO1 48731 Teclas".into()]));
         let (leaders, syncs) = (Found::default(), Found::default());
         let me = UdpSocket::bind("127.0.0.1:0").unwrap();
         // something else on the network that talks on the same port is ignored
         me.send_to(b"ola", ("127.0.0.1", port)).unwrap();
-        ask_around(&me, &[Ipv4Addr::LOCALHOST], port, std::time::Duration::from_millis(600), |m, from| {
+        ask_around(&me, &[Ipv4Addr::LOCALHOST], port, crate::os::time::Duration::from_millis(600), |m, from| {
             note_device(m, from, &leaders, &syncs);
         });
         assert_eq!(still_there(&syncs), [("PC da sala".to_string(), "127.0.0.1:48732".to_string())]);
@@ -1201,8 +1233,8 @@ mod tests {
     /// A state that arrives in two pieces, 1.5 s apart, is still read whole.
     #[test]
     fn a_device_that_stops_announcing_leaves_the_list() {
-        let t0 = std::time::Instant::now();
-        let at = |s: u64| t0 + std::time::Duration::from_secs(s);
+        let t0 = crate::os::time::Instant::now();
+        let at = |s: u64| t0 + crate::os::time::Duration::from_secs(s);
         let mut l = Vec::new();
         assert!(heard(&mut l, "Teclas".into(), "10.0.0.2:48731".into(), at(0)));
         assert!(!heard(&mut l, "Teclas".into(), "10.0.0.2:48731".into(), at(2)));
@@ -1218,18 +1250,18 @@ mod tests {
         let addr = l.local_addr().unwrap().to_string();
         let st = BandState { title: "Uma".into(), transpose: 3, ..Default::default() };
         let line = serde_json::to_string(&st).unwrap() + "\n";
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let (mut s, _) = l.accept().unwrap();
             let (a, b) = line.split_at(line.len() / 2);
             s.write_all(a.as_bytes()).unwrap();
             s.flush().unwrap();
-            std::thread::sleep(std::time::Duration::from_millis(1500));
+            crate::os::thread::sleep(crate::os::time::Duration::from_millis(1500));
             s.write_all(b.as_bytes()).unwrap();
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            crate::os::thread::sleep(crate::os::time::Duration::from_millis(500));
         });
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let rx = start_follower(addr, stop.clone());
-        let got = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("the message");
+        let got = rx.recv_timeout(crate::os::time::Duration::from_secs(5)).expect("the message");
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
         assert_eq!((got.title.as_str(), got.transpose), ("Uma", 3));
     }
@@ -1300,7 +1332,7 @@ mod tests {
         let clients = Mutex::new(vec![sock]);
         let st = BandState { title: "Canção".into(), text: "Canção\n[G]Olá\n".into(), page: 2, half: true, msg: Some((5, "Repetir o refrão".into())), ..Default::default() };
         assert_eq!(send_state(&clients, &st), 1);
-        let got = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        let got = rx.recv_timeout(crate::os::time::Duration::from_secs(5)).unwrap();
         assert_eq!(got, st);
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
     }

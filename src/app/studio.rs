@@ -134,7 +134,7 @@ fn zoom_buttons(ui: &mut Ui, v: &View, zoom: &mut f32, t0: &mut f32) {
 }
 
 fn models_dir() -> PathBuf {
-    engine::models_dir(&dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("Palco"))
+    engine::models_dir(&dirs::data_dir().unwrap_or_else(crate::os::temp_dir).join("Palco"))
 }
 
 fn mmss(t: f32) -> String {
@@ -347,7 +347,7 @@ impl PalcoApp {
     fn studio_start(&mut self, now: f64) {
         let Some(path) = self.studio.path.clone() else { return };
         let cancel = Arc::new(AtomicBool::new(false));
-        let band_out = self.studio.keep_band.then(|| std::env::temp_dir().join(format!("palco-sem-voz-{}.wav", library::unix_now())));
+        let band_out = self.studio.keep_band.then(|| crate::os::temp_dir().join(format!("palco-sem-voz-{}.wav", library::unix_now())));
         let lang = LANGS[self.studio.lang].0;
         let opts = engine::Options { models: models_dir(), language: (!lang.is_empty()).then(|| lang.to_string()), band_out: band_out.clone(), lyrics_known: !self.studio.lyrics.trim().is_empty() };
         self.studio.band_file = band_out;
@@ -391,7 +391,7 @@ impl PalcoApp {
                     self.toast(crate::tf!("Não foi possível descarregar: {e}"), now);
                 }
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(200));
         }
         if let Some(rx) = &self.studio.job {
             let mut fin = None;
@@ -413,7 +413,7 @@ impl PalcoApp {
                     Err(e) => self.studio.error = Some(e),
                 }
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(150));
         }
         if let Some(rx) = &self.studio.link_job {
             let mut fin = None;
@@ -452,7 +452,7 @@ impl PalcoApp {
                     Err(e) => self.studio.error = Some(e),
                 }
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(200));
         }
         if let Some(rx) = &self.studio.spot_job {
             if let Ok(r) = rx.try_recv() {
@@ -462,7 +462,7 @@ impl PalcoApp {
                     Err(e) => self.studio.error = Some(e),
                 }
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(100));
         }
         if self.studio.lyr.tick(ctx) {
             self.studio_lyrics_found();
@@ -474,7 +474,7 @@ impl PalcoApp {
                     self.studio_set_file(p);
                 }
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(200));
         }
         // a file dropped on the window
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
@@ -484,13 +484,13 @@ impl PalcoApp {
             }
         }
         if self.studio.player.as_ref().is_some_and(|p| p.playing()) {
-            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(50));
         }
     }
 
     fn studio_pick_file(&mut self) {
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let f = rfd::FileDialog::new().add_filter("Áudio", &["mp3", "wav", "ogg", "flac", "m4a", "aac"]).pick_file();
             let _ = tx.send(f);
         });
@@ -537,8 +537,8 @@ impl PalcoApp {
             lost = self.lib.attach_copy(id, &src, &dir).err();
         }
         if let Some(band) = self.studio.band_file.take() {
-            let named = std::env::temp_dir().join(format!("{} ({}).wav", if self.studio.title.trim().is_empty() { "Palco" } else { self.studio.title.trim() }, tr("sem voz")));
-            if std::fs::rename(&band, &named).is_ok() || std::fs::copy(&band, &named).is_ok() {
+            let named = crate::os::temp_dir().join(format!("{} ({}).wav", if self.studio.title.trim().is_empty() { "Palco" } else { self.studio.title.trim() }, tr("sem voz")));
+            if crate::os::fs::rename(&band, &named).is_ok() || crate::os::fs::copy(&band, &named).is_ok() {
                 let _ = self.lib.attach(id, &named, &dir);
             }
         }
@@ -688,7 +688,7 @@ impl PalcoApp {
     /// else through yt-dlp. `pick` = the title and artist already known.
     fn studio_fetch(&mut self, link: String, pick: Option<(String, String)>) {
         let c = Arc::new(AtomicBool::new(false));
-        let out = dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("Palco").join("gravacoes");
+        let out = dirs::data_dir().unwrap_or_else(crate::os::temp_dir).join("Palco").join("gravacoes");
         self.studio.link_job = Some(if spotify::is_spotify(&link) {
             spotify::fetch(link, out, models_dir(), c.clone())
         } else {

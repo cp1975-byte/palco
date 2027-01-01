@@ -9,7 +9,7 @@ use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
 use std::sync::Arc;
-use std::time::Duration;
+use crate::os::time::Duration;
 
 const VERSION: u32 = 1;
 
@@ -40,7 +40,7 @@ fn device_name(lib: &Library) -> String {
     if !n.is_empty() {
         return n.to_string();
     }
-    if cfg!(any(target_os = "android", target_os = "ios")) { tr("Tablet").to_string() } else { tr("Computador").to_string() }
+    if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { tr("Tablet").to_string() } else { tr("Computador").to_string() }
 }
 
 /// Where "Sync now" goes: the remembered computer, or the one on the USB cable when the
@@ -65,26 +65,26 @@ fn start_server(name: String, ctx: egui::Context, stop: Arc<AtomicBool>, files_d
     super::connect::answer_as("sync", Some(format!("{} {port} {name}", sync::BEACON)));
     let (tx, rx) = channel();
     let s1 = stop.clone();
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         while !s1.load(Ordering::Relaxed) {
             match listener.accept() {
                 Ok((sock, _)) => {
                     let (tx, ctx, dir, files_in) = (tx.clone(), ctx.clone(), files_dir.clone(), files_in.clone());
-                    std::thread::spawn(move || {
+                    crate::os::thread::spawn(move || {
                         let _ = serve_one(sock, tx, ctx.clone(), dir);
                         files_in.store(true, Ordering::Relaxed);
                         ctx.request_repaint();
                     });
                 }
-                Err(_) => std::thread::sleep(Duration::from_millis(200)),
+                Err(_) => crate::os::thread::sleep(Duration::from_millis(200)),
             }
         }
     });
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         let msg = format!("{} {port} {name}", sync::BEACON);
         while !stop.load(Ordering::Relaxed) {
             super::connect::announce(&msg);
-            std::thread::sleep(Duration::from_secs(2));
+            crate::os::thread::sleep(Duration::from_secs(2));
         }
     });
     Ok(rx)
@@ -110,7 +110,7 @@ fn serve_one(mut sock: TcpStream, tx: Sender<Request>, ctx: egui::Context, dir: 
 /// Tablet: send the library, take the merged one and the missing files.
 fn start_client(addr: String, hello: Hello, files: HashMap<String, PathBuf>, dir: PathBuf, ctx: egui::Context) -> Receiver<Result<Reply, String>> {
     let (tx, rx) = channel();
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         let run = || -> Result<Reply, String> {
             let target = if addr.contains(':') { addr.clone() } else { format!("{addr}:{}", sync::SYNC_PORT) };
             let a = target.to_socket_addrs().map_err(|e| e.to_string())?.next().ok_or_else(|| tr("endereço inválido").to_string())?;
@@ -141,7 +141,7 @@ use std::collections::HashMap;
 
 impl PalcoApp {
     fn sync_files_dir(&self) -> PathBuf {
-        self.files_dir.clone().unwrap_or_else(|| std::env::temp_dir().join("palco-anexos"))
+        self.files_dir.clone().unwrap_or_else(|| crate::os::temp_dir().join("palco-anexos"))
     }
 
     /// Every frame: start the server once, answer tablets, finish a sync.
@@ -237,7 +237,7 @@ impl PalcoApp {
         let theirs: std::collections::HashSet<String> = h.have_files.iter().cloned().collect();
         let (sending, need) = sync::plan_files(&merged, &mine, &theirs, h.audio, sync::KEEPS_AUDIO);
         let dir = self.sync_files_dir();
-        let _ = std::fs::create_dir_all(&dir);
+        let _ = crate::os::fs::create_dir_all(&dir);
         self.apply_synced(&merged, &dir, now);
         self.lib.sync_bases.insert(h.device.clone(), new_base);
         let who = if h.name.is_empty() { tr("o tablet").to_string() } else { h.name.clone() };
@@ -316,7 +316,7 @@ impl PalcoApp {
     pub(super) fn sync_panel(&mut self, ui: &mut Ui, now: f64) {
         let ctx = ui.ctx().clone();
         ui.label(RichText::new(tr("O computador e o tablet ficam com as mesmas músicas, alinhamentos e anexos, pela rede WiFi ou pelo cabo USB (sem nuvem). O que muda de um lado passa para o outro; o que se apaga vai para a reciclagem. As gravações de áudio ficam só no computador.")).color(DARK_LABEL));
-        let hint = if cfg!(any(target_os = "android", target_os = "ios")) { tr("Tablet") } else { tr("Computador") };
+        let hint = if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { tr("Tablet") } else { tr("Computador") };
         ui.horizontal(|ui| {
             ui.label(tr("Nome deste aparelho"));
             if ui.add(crate::theme::field(&mut self.lib.settings.band_name).hint_text(hint).desired_width(160.0)).changed() {
@@ -475,13 +475,13 @@ mod tests {
     /// A tablet and a computer over a real socket: songs and a file each way.
     #[test]
     fn tablet_and_computer_sync_over_the_network() {
-        let root = std::env::temp_dir().join(format!("palco-pcsync-{}", sync::new_uid()));
+        let root = crate::os::temp_dir().join(format!("palco-pcsync-{}", sync::new_uid()));
         let (pc_dir, tab_dir) = (root.join("pc"), root.join("tab"));
-        std::fs::create_dir_all(&pc_dir).unwrap();
-        std::fs::create_dir_all(&tab_dir).unwrap();
-        std::fs::write(pc_dir.join("pc.pdf"), b"from pc").unwrap();
-        std::fs::write(pc_dir.join("pc.mp3"), b"stays here").unwrap();
-        std::fs::write(tab_dir.join("tab.mp3"), b"from tablet").unwrap();
+        crate::os::fs::create_dir_all(&pc_dir).unwrap();
+        crate::os::fs::create_dir_all(&tab_dir).unwrap();
+        crate::os::fs::write(pc_dir.join("pc.pdf"), b"from pc").unwrap();
+        crate::os::fs::write(pc_dir.join("pc.mp3"), b"stays here").unwrap();
+        crate::os::fs::write(tab_dir.join("tab.mp3"), b"from tablet").unwrap();
         let attach = |l: &mut Library, id: u64, path: PathBuf| {
             l.song_mut(id).unwrap().files.push(crate::song::Attachment { name: "f".into(), path: path.to_string_lossy().into_owned(), kind: crate::sheet::kind_of(&path) });
         };
@@ -498,7 +498,7 @@ mod tests {
         let (tx, rx) = channel();
         let ctx = egui::Context::default();
         let (c2, d2) = (ctx.clone(), pc_dir.clone());
-        let server = std::thread::spawn(move || {
+        let server = crate::os::thread::spawn(move || {
             let (sock, _) = listener.accept().unwrap();
             serve_one(sock, tx, c2, d2).unwrap();
         });
@@ -519,11 +519,11 @@ mod tests {
         sync::apply(&mut tab, &got.lib, &tab_dir);
         assert_eq!(pc.songs.len(), 2);
         assert_eq!(tab.songs.len(), 2);
-        assert_eq!(std::fs::read(tab_dir.join("pc.pdf")).unwrap(), b"from pc");
+        assert_eq!(crate::os::fs::read(tab_dir.join("pc.pdf")).unwrap(), b"from pc");
         assert!(!tab_dir.join("pc.mp3").exists(), "the recording stays on the computer");
-        assert_eq!(std::fs::read(pc_dir.join("tab.mp3")).unwrap(), b"from tablet");
+        assert_eq!(crate::os::fs::read(pc_dir.join("tab.mp3")).unwrap(), b"from tablet");
         let b_on_pc = pc.songs.iter().find(|s| s.text.starts_with('B')).unwrap();
         assert_eq!(b_on_pc.files[0].path, pc_dir.join("tab.mp3").to_string_lossy());
-        let _ = std::fs::remove_dir_all(&root);
+        let _ = crate::os::fs::remove_dir_all(&root);
     }
 }

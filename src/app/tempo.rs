@@ -146,10 +146,10 @@ impl PalcoApp {
     pub(super) fn clock(&mut self, ui: &mut Ui, room: Rect) {
         if self.battery_at.is_none_or(|t| t.elapsed().as_secs() > 60) {
             self.battery = crate::ime::battery();
-            self.battery_at = Some(std::time::Instant::now());
+            self.battery_at = Some(crate::os::time::Instant::now());
         }
         // the minutes go on with nobody touching the screen
-        ui.ctx().request_repaint_after(std::time::Duration::from_secs(20));
+        ui.ctx().request_repaint_after(crate::os::time::Duration::from_secs(20));
         // the pictures taken to show the program always carry the same
         let (time, level) = if self.shot_mode { ("21:30".to_string(), Some(80)) } else { (chrono::Local::now().format("%H:%M").to_string(), self.battery) };
         let p = ui.painter().clone();

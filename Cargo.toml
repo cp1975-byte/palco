@@ -62,31 +62,45 @@ metal = ["whisper-rs/metal"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-dirs = "7"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 # Audio in/out for the metronome click and the tuner (ALSA on Linux, AAudio on Android, CoreAudio on iOS/macOS).
 cpal = "0.16"
-# Downloads for "Importar da internet" (rustls TLS with bundled root certificates, works on Android too).
-ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
 # Sheet music: PDF pages drawn in pure Rust (works on Android and iPhone alike).
 hayro = "0.10"
 # Song packages from other apps (SongbookPro .sbp, OpenSong backups, ZIPs of song files).
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # Local time for the clock in the top bar and dated files.
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "wasmbind"] }
 # Backing tracks: MP3, WAV, OGG, FLAC, AAC/M4A decoded in pure Rust.
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis", "flac", "aac", "isomp4"] }
 # Studio: spectra for tempo, chords and parts (pure Rust).
 rustfft = "6"
+
+# What a browser does not have, or has in another way.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dirs = "7"
+# Downloads for "Importar da internet" (rustls TLS with bundled root certificates, works on Android too).
+ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
 # Every network of this device: the sync also goes over a USB cable.
 if-addrs = "0.16"
 rusqlite = { version = "0.44.0", features = ["bundled", "serialize"] }
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
+# The web version (packaging/web): a page that runs the same app.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+rusqlite = { version = "0.44.0", features = ["serialize", "wasm-bindgen"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
+web-time = "1"
+# without this the sound library has no browser sound
+cpal = { version = "0.16", features = ["wasm-bindgen"] }
+
+[target.'cfg(not(any(target_os = "android", target_arch = "wasm32")))'.dependencies]
 # MIDI pedals and keyboards on computers and iPhone/iPad (Android uses its own MIDI service).
 midir = "0.11"
 
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))'.dependencies]
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
 
 # Studio on computers: voice separation (ONNX Runtime) and sung words (whisper.cpp),
@@ -96,7 +110,7 @@ rfd = "0.18"
 # checks the spotDL program after downloading it
 sha2 = "0.11"
 
-[target.'cfg(not(any(target_os = "android", target_os = "ios", all(target_os = "macos", target_arch = "x86_64"))))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32", all(target_os = "macos", target_arch = "x86_64"))))'.dependencies]
 ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-rustls"] }
 
 # Macs with an Intel processor: there is no ONNX Runtime to build in, so Microsoft's own

@@ -8,6 +8,7 @@ pub mod audio;
 pub mod chords;
 pub mod ime;
 pub mod gigs;
+pub mod os;
 pub mod library;
 pub mod lyrics;
 pub mod lyricsites;
@@ -20,13 +21,13 @@ pub mod pdfout;
 pub mod pdftext;
 pub mod studio;
 pub mod sync;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
 pub mod studio_engine;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
 pub mod spotify;
 pub mod player;
 pub mod sheet;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
 pub mod single;
 pub mod song;
 pub mod theme;
@@ -60,7 +61,7 @@ pub(crate) fn android_app() -> Option<&'static winit::platform::android::activit
 /// Always zero on desktop.
 #[allow(unreachable_code)]
 pub fn system_insets_px() -> [f32; 4] {
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
     return ime::insets();
     #[cfg(target_os = "android")]
     if let Some(app) = ANDROID_APP.get() {
@@ -80,6 +81,7 @@ pub fn system_insets_px() -> [f32; 4] {
     [0.0; 4]
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run(options: eframe::NativeOptions, launch: Launch) -> eframe::Result<()> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     ime::before_start();
@@ -110,12 +112,12 @@ fn android_log(msg: &str) {
 pub fn ios_main() {
     let data_dir = dirs::data_dir().map(|d| d.join("Palco"));
     if let Some(d) = &data_dir {
-        let _ = std::fs::create_dir_all(d);
+        let _ = crate::os::fs::create_dir_all(d);
         // a crash leaves a note in the app's folder
         let file = d.join("last-error.txt");
         let usual = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            let _ = std::fs::write(&file, format!("Palco crashed: {info}"));
+            let _ = crate::os::fs::write(&file, format!("Palco crashed: {info}"));
             usual(info);
         }));
     }
@@ -135,7 +137,7 @@ fn android_main(android: winit::platform::android::activity::AndroidApp) {
         let msg = format!("Palco crashed: {info}");
         android_log(&msg);
         if let Some(f) = &crash_file {
-            let _ = std::fs::write(f, &msg);
+            let _ = crate::os::fs::write(f, &msg);
         }
     }));
     android_log("Palco starting");

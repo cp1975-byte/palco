@@ -21,13 +21,16 @@ Un manual dentro de la app explica todo lo que hace: Palco lo propone la primera
 |---|---|---|---|
 | ![canción](screenshots/song.png) | ![biblioteca](screenshots/library.png) | ![escenario](screenshots/stage-mode.png) | ![ajustes](screenshots/settings-french.png) |
 
-Descargue desde la página Releases: la app de Android (APK); para Linux, el `.deb` (Ubuntu, Debian, Mint, Pop!_OS), el `.rpm` (Fedora, openSUSE), la `.AppImage` (cualquier distribución: hágala ejecutable y ábrala), el paquete de Arch o el `.tar.gz` (descomprima y ejecute `./install.sh`) — distribuciones de 2024 en adelante; para Windows, el instalador `-setup.exe`; para Mac (macOS 14 o posterior con procesador Apple, macOS 13.4 con Intel), el `-mac.dmg`; para iPhone y iPad (iOS 15 o posterior), el `-iphone-ipad.ipa` (ver [iPhone y iPad](#iphone-y-ipad)).
+Descargue desde la página Releases: la app de Android (APK); para Linux, el `.deb` (Ubuntu, Debian, Mint, Pop!_OS), el `.rpm` (Fedora, openSUSE), la `.AppImage` (cualquier distribución: hágala ejecutable y ábrala), el paquete de Arch o el `.tar.gz` (descomprima y ejecute `./install.sh`) — distribuciones de 2024 en adelante; para Windows, el instalador `-setup.exe`; para Mac (macOS 14 o posterior con procesador Apple, macOS 13.4 con Intel), el `-mac.dmg`; para iPhone y iPad (iOS 15 o posterior), el `-iphone-ipad.ipa` ([paso a paso](docs/iphone.es.md)).
+
+**En un iPhone o iPad, sin ordenador**: abra <https://cp1975-byte.github.io/palco/> en Safari y elija Compartir ▸ Añadir a pantalla de inicio. Es la [versión web](#versión-web), gratis y sin nada que renovar.
 
 ## Novedades
 
 ### 0.12.0
 
 - **Mac, iPhone y iPad**: el mismo Palco, con la misma biblioteca. En el Mac, con el Estudio IA; en el iPhone y el iPad, con las pantallas del propio sistema para archivos, compartir e imprimir, pedales para pasar página, y canciones abiertas directamente desde otras apps.
+- **Versión web** para iPhone y iPad: se instala desde Safari en un minuto y funciona sin internet. No tiene lo que una página no puede hacer: sincronización, banda, MIDI, afinador, grabación, vídeo, importar de sitios web y el Estudio IA.
 - **Cualquier ordenador se sincroniza con cualquier móvil y tableta**: Windows, Mac o Linux por un lado; Android, iPhone o iPad por el otro.
 - **Ordenadores en modo claro**: los textos y campos que apenas se leían en un Mac o PC con colores claros mantienen los colores de Palco.
 - **Dispositivos encontrados en más redes**: además de anunciarse, los ordenadores y los líderes de la banda responden ahora a quien pregunta. Así se encuentran donde el router bloquea los anuncios, y en el iPhone, que no puede oírlos. Los dos dispositivos necesitan esta versión.
@@ -300,12 +303,22 @@ así que macOS pide una confirmación la primera vez (Ajustes del Sistema ▸ Pr
 
 Apple solo deja entrar apps firmadas con el Apple ID de alguien, y el `.ipa` no lleva firma. Instálelo con
 [AltStore](https://altstore.io) o [Sideloadly](https://sideloadly.io), desde un PC con Windows o un Mac, con su propio Apple ID:
-con uno gratuito hay que renovarlo cada 7 días. TestFlight y la App Store exigen una cuenta de desarrollador de Apple de pago.
+con uno gratuito hay que renovarlo cada 7 días. Todos los pasos están en [docs/iphone.es.md](docs/iphone.es.md). TestFlight y la App Store exigen una cuenta de desarrollador de Apple de pago.
 
 Se dibuja con wgpu (Metal). Lo que solo el sistema sabe hacer está en `apple/PalcoApple.m` (compartido con el Mac), llamado desde
 `src/apple.rs`. En un iPhone una app no puede usar anuncios para toda la red sin permiso de Apple; por eso los dispositivos se encuentran
 preguntando a cada dirección de la red (UDP 48733, `ask_around` en `src/app/connect.rs`).
 `.github/workflows/apple.yml` compila las dos en los Mac de GitHub, abre la app en los simuladores y sincroniza un Mac con un iPhone.
+
+## Versión web
+
+    ./packaging/web/make-web.sh                  # -> dist/web, para poner en cualquier sitio https
+    python3 -m http.server -d dist/web 8000      # probarla: http://localhost:8000
+
+Necesita Rust con el destino `wasm32-unknown-unknown`, clang, python3 con Pillow y `wasm-bindgen-cli`. Es el mismo programa
+en una página (WebGL): `src/web.rs` y `web/palco.js` hablan con el navegador, `src/os.rs` hace las veces de los archivos, y la
+biblioteca se queda en el navegador de ese dispositivo (IndexedDB); no se envía nada a ninguna parte. `.github/workflows/web.yml` la compila,
+la usa en WebKit y Chrome, la abre en Safari en un iPhone simulado y la pone en la rama `gh-pages`.
 
 ## Ordenador: Estudio IA y sincronización
 

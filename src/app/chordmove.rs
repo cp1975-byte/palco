@@ -357,7 +357,7 @@ const DELETE: Color32 = Color32::from_rgb(0xC0, 0x39, 0x2B);
 /// Between the boxes of a line of chords only.
 const BOX_GAP: f32 = 10.0;
 /// Phones and tablets are used with a finger, the computer with the mouse.
-const FINGER: bool = cfg!(any(target_os = "android", target_os = "ios"));
+const FINGER: bool = cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32"));
 
 /// One chord's box: dragged, touched, drawn.
 fn chord_box(ui: &mut Ui, drag_id: Id, (li, k): (usize, usize), chip: Rect, cname: &str, letter: Option<(usize, Pos2)>, under: f32, st: &mut Touch) {

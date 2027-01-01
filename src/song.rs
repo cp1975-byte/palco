@@ -1984,7 +1984,7 @@ mod tests {
     #[ignore]
     fn editor_chords_above_library() {
         let path = std::env::var("PALCO_LIBRARY").expect("PALCO_LIBRARY");
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&crate::os::fs::read_to_string(path).unwrap()).unwrap();
         let (mut n, mut bad, mut lines, mut moved, mut plain) = (0, 0, 0, 0, 0);
         for s in v["songs"].as_array().unwrap() {
             let t = s["text"].as_str().unwrap_or("");
@@ -2140,7 +2140,7 @@ mod tests {
     #[ignore]
     fn names_in_a_real_library() {
         let path = std::env::var("PALCO_CHECK_LIBRARY").expect("PALCO_CHECK_LIBRARY");
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&crate::os::fs::read_to_string(path).unwrap()).unwrap();
         let (mut n, mut taken, mut no_artist) = (0, 0, 0);
         for s in v["songs"].as_array().unwrap() {
             let text = s["text"].as_str().unwrap();

@@ -109,7 +109,10 @@ impl PalcoApp {
             part.set(tab);
             tab
         };
+        #[cfg_attr(target_arch = "wasm32", allow(unreachable_patterns))]
         let done = modal_frame_pinned(ctx, title, size, pinned, |ui| match panel {
+            #[cfg(target_arch = "wasm32")]
+            Panel::Band | Panel::Midi | Panel::Cloud | Panel::Sync | Panel::Video | Panel::Tuner | Panel::WebImport => self.only_in_the_app(ui, now),
             Panel::Calendar => self.calendar_panel(ui, now),
             Panel::Share => self.share_panel(ui, now),
             Panel::Video => self.present_panel(ui),
@@ -400,7 +403,7 @@ impl PalcoApp {
         ] {
             menu_row(ui, k, a);
         }
-        if cfg!(not(any(target_os = "android", target_os = "ios"))) {
+        if cfg!(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))) {
             menu_row(ui, "F11", tr("Ecrã inteiro"));
         }
         group_label(ui, tr("Deslocamento por toque"));
@@ -497,7 +500,7 @@ impl PalcoApp {
             }
             self.opens(ui, Icon::Lines, tr("Só a letra"), tr("Uma música sem acordes"), Panel::LyricsOnly);
             // the model runs on a desktop computer only
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             if option_row(ui, Icon::Wave, SECONDARY, tr("Estúdio IA"), tr("Tirar a letra e os acordes de uma gravação (MP3, WAV)"), "›").clicked() {
                 self.open_studio(None);
             }
@@ -540,6 +543,26 @@ impl PalcoApp {
         });
     }
 
+    /// Web version: what a page in a browser may not do, and the way around it.
+    #[cfg(target_arch = "wasm32")]
+    fn only_in_the_app(&mut self, ui: &mut Ui, now: f64) {
+        ui.label(RichText::new(tr("Isto só existe na app: uma página da internet não pode falar com outros aparelhos, ouvir o microfone nem ler outros sites.")).size(15.0));
+        ui.add_space(6.0);
+        ui.hyperlink_to(tr("Instalar a app (iPhone, Android, Windows, Mac, Linux)"), "https://github.com/cp1975-byte/palco#readme");
+        ui.add_space(10.0);
+        if self.panel == Some(Panel::WebImport) {
+            ui.label(tr("Aqui pode copiar a cifra no site e colá-la numa música nova."));
+            if primary_button(ui, tr("Adicionar músicas"), SECONDARY) {
+                self.panel = Some(Panel::Import);
+            }
+        } else if self.panel == Some(Panel::Sync) {
+            ui.label(tr("Para passar as músicas para outro aparelho, guarde uma cópia aqui e abra-a no outro Palco."));
+            if primary_button(ui, tr("Guardar uma cópia"), SECONDARY) {
+                self.save_backup_to(now);
+            }
+        }
+    }
+
     fn utilities_links(&mut self, ui: &mut Ui) {
         group_label(ui, tr("Outros aparelhos"));
         card(ui, |ui| {
@@ -564,7 +587,7 @@ impl PalcoApp {
                 let msg = match &self.export_dir {
                     Some(dir) => {
                         let path = dir.join("palco-copia-de-seguranca.json");
-                        match std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&path, serde_json::to_string_pretty(&self.lib).unwrap_or_default())) {
+                        match crate::os::fs::create_dir_all(dir).and_then(|_| crate::os::fs::write(&path, serde_json::to_string_pretty(&self.lib).unwrap_or_default())) {
                             Ok(_) => crate::tf!("Cópia guardada em {}", path.display()),
                             Err(e) => crate::tf!("Erro: {e}"),
                         }
@@ -1169,7 +1192,7 @@ impl PalcoApp {
                     self.dirty = true;
                 }
             }
-            let label = if self.editor_drag { tr("Escrever o texto") } else if cfg!(any(target_os = "android", target_os = "ios")) { tr("Mover acordes com o dedo") } else { tr("Mover acordes com o rato") };
+            let label = if self.editor_drag { tr("Escrever o texto") } else if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { tr("Mover acordes com o dedo") } else { tr("Mover acordes com o rato") };
             if ui.button(label).on_hover_text(tr("Arraste cada acorde para a sílaba certa")).clicked() {
                 self.editor_drag = !self.editor_drag;
             }
@@ -1286,7 +1309,7 @@ impl PalcoApp {
             self.start_pick(super::media::PickFor::NewSongs);
             return;
         }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         if menu_row(ui, tr("Estúdio IA: criar a partir de uma gravação (MP3, WAV)"), "›").clicked() {
             self.open_studio(None);
             return;
@@ -1379,7 +1402,7 @@ impl PalcoApp {
                 let p = t.poll();
                 self.tuner_smooth.push(p);
             }
-            ctx.request_repaint_after(std::time::Duration::from_millis(TUNER_POLL_MS));
+            ctx.request_repaint_after(crate::os::time::Duration::from_millis(TUNER_POLL_MS));
         }
     }
 

@@ -29,7 +29,7 @@ pub type Answer = Result<Vec<Found>, String>;
 pub fn find(title: &str, artist: &str) -> Receiver<Answer> {
     let (tx, rx) = channel();
     let (t, a) = (title.to_string(), artist.to_string());
-    std::thread::spawn(move || {
+    crate::os::thread::spawn(move || {
         let _ = tx.send(search(&t, &a));
     });
     rx
@@ -38,6 +38,9 @@ pub fn find(title: &str, artist: &str) -> Receiver<Answer> {
 /// The lyrics found, the right song first. An empty list = nothing found; an
 /// error only when no site could be asked.
 pub fn search(title: &str, artist: &str) -> Answer {
+    if cfg!(target_arch = "wasm32") {
+        return Err(tr("a versão web não pode ler outros sites").into());
+    }
     let (t, a) = (core(title), core(artist));
     let mut asks: Vec<String> = Vec::new();
     if !a.is_empty() && !t.is_empty() {
@@ -476,7 +479,7 @@ mod tests {
         let mut bad = 0;
         for i in 0..8 {
             let (t, a) = [("Egypt Egypt", "The Egyptian Lover"), ("egypt, egypt", "Egyptian Lover")][i % 2];
-            let start = std::time::Instant::now();
+            let start = crate::os::time::Instant::now();
             let l = search(t, a).unwrap_or_default();
             let ok = l.first().is_some_and(|f| f.sure && f.text.to_lowercase().contains("pyramids"));
             bad += usize::from(!ok);

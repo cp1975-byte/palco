@@ -5,7 +5,7 @@
 use crate::lyrics::{chart_words, core, is_the_song, same_song, singular, tidy, words, Found, JOINS};
 use crate::webimport::{self, decode_entities, fetch, fetch_quick, html_to_text, url_encode, SearchHit};
 use std::sync::mpsc::{channel, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use crate::os::time::{Duration, Instant};
 
 pub const OVH: &str = "lyrics.ovh";
 
@@ -80,7 +80,7 @@ pub fn ask_all(title: &str, artist: &str, have: &[Found]) -> (Vec<Found>, bool) 
     let (tx, rx) = channel::<Vec<Found>>();
     let ask = |job: Box<dyn FnOnce() -> Vec<Found> + Send>| {
         let tx = tx.clone();
-        std::thread::spawn(move || {
+        crate::os::thread::spawn(move || {
             let _ = tx.send(job());
         });
     };
@@ -459,17 +459,17 @@ mod tests {
             .iter()
             .flat_map(|&(t, a)| {
                 let q = format!("{t} {a}");
-                let mut l: Vec<(&str, std::thread::JoinHandle<Vec<Found>>)> = Vec::new();
+                let mut l: Vec<(&str, crate::os::thread::JoinHandle<Vec<Found>>)> = Vec::new();
                 let names = spellings(None, t, a);
                 for s in &SITES {
                     let names = names.clone();
-                    l.push((s.name, std::thread::spawn(move || on_page(s, &names).into_iter().collect())));
+                    l.push((s.name, crate::os::thread::spawn(move || on_page(s, &names).into_iter().collect())));
                 }
                 for (n, f) in [("Musica.com", musica as fn(&str, &str, &str) -> Vec<Found>), ("NetEase", netease)] {
                     let q = q.clone();
-                    l.push((n, std::thread::spawn(move || f(&q, t, a))));
+                    l.push((n, crate::os::thread::spawn(move || f(&q, t, a))));
                 }
-                l.push((OVH, std::thread::spawn(move || ovh(t, a).into_iter().collect())));
+                l.push((OVH, crate::os::thread::spawn(move || ovh(t, a).into_iter().collect())));
                 l.into_iter().map(move |(n, j)| (t, n, j))
             })
             .collect();

@@ -230,7 +230,7 @@ impl PalcoApp {
             if now - self.tone_last > super::SOUND_TAIL {
                 self.tone = None;
             } else {
-                ctx.request_repaint_after(std::time::Duration::from_secs_f64(super::SOUND_TAIL));
+                ctx.request_repaint_after(crate::os::time::Duration::from_secs_f64(super::SOUND_TAIL));
             }
         }
     }
@@ -541,7 +541,7 @@ impl PalcoApp {
             return;
         }
         if menu_row(ui, tr("Restaurar de um ficheiro (Google Drive, Dropbox…)"), "").clicked() {
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             {
                 let start = self.export_dir.clone().unwrap_or_default();
                 // "zip": older versions on Android saved the backup as ".palcobackup.zip"
@@ -551,7 +551,7 @@ impl PalcoApp {
                     }
                 }
             }
-            #[cfg(any(target_os = "android", target_os = "ios"))]
+            #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
             self.start_pick(super::media::PickFor::NewSongs);
         }
         let Some(path) = self.backup_file() else {
@@ -562,14 +562,14 @@ impl PalcoApp {
         match &backup {
             None => {
                 ui.label(RichText::new(tr("Ainda não há nenhuma cópia de segurança.")).color(EMPTY_TEXT));
-                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
                 ui.label(RichText::new(crate::tf!("Procurei em {}", path.display())).size(12.0).color(DARK_LABEL));
             }
             Some(b) => {
-                let when = std::fs::metadata(&path)
+                let when = crate::os::fs::metadata(&path)
                     .and_then(|m| m.modified())
                     .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .and_then(|t| t.duration_since(crate::os::time::UNIX_EPOCH).ok())
                     .map(|d| format_date_time(d.as_secs()))
                     .unwrap_or_default();
                 card(ui, |ui| {
@@ -583,7 +583,7 @@ impl PalcoApp {
                 );
                 if primary_button(ui, tr("Restaurar esta cópia"), SECONDARY) {
                     if let Some(dir) = &self.export_dir {
-                        let _ = std::fs::write(dir.join("palco-antes-de-restaurar.json"), serde_json::to_string_pretty(&self.lib).unwrap_or_default());
+                        let _ = crate::os::fs::write(dir.join("palco-antes-de-restaurar.json"), serde_json::to_string_pretty(&self.lib).unwrap_or_default());
                     }
                     self.lib = b.clone();
                     self.dirty = true;
@@ -600,16 +600,16 @@ impl PalcoApp {
         }
         group_label(ui, tr("Importar ficheiros"));
         // on a phone or tablet nobody can put files in the app's own folder: open the picker
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
         if menu_row(ui, tr("Importar ficheiros (PDF, SongbookPro, ChordPro, OpenSong, OnSong)"), "›").clicked() {
             self.start_pick(super::media::PickFor::NewSongs);
         }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         self.import_folder(ui, now);
     }
 
     /// The computer's import folder: everything in it comes in with one button.
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
     fn import_folder(&mut self, ui: &mut Ui, now: f64) {
         let folder = self.export_dir.as_ref().map(|d| d.join("Importar"));
         if let Some(f) = &folder {
@@ -619,11 +619,11 @@ impl PalcoApp {
                     .color(DARK_LABEL),
             );
             if ui.button(tr("Importar ficheiros da pasta")).clicked() {
-                let _ = std::fs::create_dir_all(f);
+                let _ = crate::os::fs::create_dir_all(f);
                 let (mut songs, mut sets, mut errs, mut info) = (Vec::new(), 0, Vec::new(), Vec::new());
                 let sets_from = self.lib.sets.len();
                 let mut found = 0;
-                if let Ok(rd) = std::fs::read_dir(f) {
+                if let Ok(rd) = crate::os::fs::read_dir(f) {
                     let mut files: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
                     files.sort();
                     for p in files {
@@ -633,7 +633,7 @@ impl PalcoApp {
                         }
                         // files without an extension: OpenSong songs and sets only
                         if ext.is_empty() {
-                            let t = std::fs::read(&p).map(|b| crate::importer::decode_text(&b)).unwrap_or_default();
+                            let t = crate::os::fs::read(&p).map(|b| crate::importer::decode_text(&b)).unwrap_or_default();
                             if !crate::formats::is_opensong(&t) && crate::importer::opensong_set(&t).is_none() {
                                 continue;
                             }
@@ -666,7 +666,7 @@ impl PalcoApp {
         self.web_resume();
         let Some(job) = &self.web_job else { return };
         match job.poll() {
-            None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
+            None => ctx.request_repaint_after(crate::os::time::Duration::from_millis(100)),
             Some(JobResult::Search(r)) => {
                 self.web_job = None;
                 match r {
@@ -715,7 +715,7 @@ impl PalcoApp {
         let (Some(file), Some((url, title, artist))) = (self.web_waiting(), self.web_page.clone()) else { return false };
         self.save_if_dirty();
         let note = [url.as_str(), &title, &artist, if self.web_one_tap { "1" } else { "0" }].map(|s| s.replace('\n', " ")).join("\n");
-        if std::fs::write(file, note).is_err() {
+        if crate::os::fs::write(file, note).is_err() {
             return false;
         }
         self.web_status = tr("A abrir a app outra vez para continuar…").into();
@@ -730,9 +730,9 @@ impl PalcoApp {
         }
         self.web_looked = true;
         let Some(file) = self.web_waiting() else { return };
-        let fresh = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() < 60);
-        let note = std::fs::read_to_string(&file).unwrap_or_default();
-        let _ = std::fs::remove_file(&file);
+        let fresh = crate::os::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|d| d.as_secs() < 60);
+        let note = crate::os::fs::read_to_string(&file).unwrap_or_default();
+        let _ = crate::os::fs::remove_file(&file);
         let lines: Vec<&str> = note.split('\n').collect();
         if let ([url, title, artist, one], true) = (&lines[..], fresh) {
             self.web_resumed = true;
@@ -824,7 +824,7 @@ impl PalcoApp {
             let r = ui.add(crate::theme::field(&mut self.web_query).hint_text(tr("Título da música (e artista)")).margin(egui::Margin::symmetric(8, 8)).desired_width(ui.available_width() - 124.0));
             // On a computer the panel opens ready to type.
             let untouched = self.web_query.is_empty() && self.web_url.is_empty() && self.web_hits.is_empty() && !busy;
-            if untouched && !cfg!(any(target_os = "android", target_os = "ios")) && ui.memory(|m| m.focused().is_none()) {
+            if untouched && !cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) && ui.memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
             go = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
@@ -936,8 +936,16 @@ impl PalcoApp {
 
     /// iPhone and iPad: egui has no clipboard there. What the app copies goes to the
     /// system's, and a "Paste" button shows over the keyboard while there is text to paste.
-    #[cfg(target_os = "ios")]
+    /// (Web version: only the button; the browser does the copying.)
+    #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
     pub(super) fn phone_clipboard(&mut self, ctx: &egui::Context) {
+        #[cfg(target_arch = "wasm32")]
+        if let (Some(t), Some(id)) = (crate::ime::pasted(), self.text_focus) {
+            ctx.memory_mut(|m| m.request_focus(id));
+            self.pending_paste = Some(t);
+            ctx.request_repaint();
+        }
+        #[cfg(target_os = "ios")]
         ctx.output(|o| {
             for c in &o.commands {
                 if let egui::OutputCommand::CopyText(t) = c {
@@ -954,8 +962,13 @@ impl PalcoApp {
         if ctx.input(|i| i.time) - self.accent_seen > 0.4 || self.text_focus.is_none() {
             return;
         }
-        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        ctx.request_repaint_after(crate::os::time::Duration::from_millis(500));
+        #[cfg(target_os = "ios")]
         if !crate::ime::clipboard::has_text() {
+            return;
+        }
+        #[cfg(target_arch = "wasm32")]
+        if !crate::ime::on_touch() {
             return;
         }
         let screen = safe_rect(ctx);
@@ -965,6 +978,11 @@ impl PalcoApp {
             ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("Colar"), FontId::proportional(16.0), PAGE_INK);
             ui.allocate_rect(rect, Sense::click())
         });
+        #[cfg(target_arch = "wasm32")]
+        if resp.inner.clicked() {
+            crate::ime::ask_paste();
+        }
+        #[cfg(target_os = "ios")]
         if resp.inner.clicked() {
             if let (Some(t), Some(id)) = (crate::ime::clipboard::paste(), self.text_focus) {
                 ctx.memory_mut(|m| m.request_focus(id));

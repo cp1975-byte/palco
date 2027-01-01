@@ -16,7 +16,7 @@ pub mod pedal;
 mod pcsync;
 mod present;
 mod stage;
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
 mod studio;
 mod tempo;
 mod tools;
@@ -334,7 +334,7 @@ pub struct PalcoApp {
     /// the typeface in use (classic or not), to change it when the setting does
     fonts_classic: Option<bool>,
     /// Estúdio IA (computer)
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
     studio: studio::StudioState,
     next_token: i64,
     auto_copy: autocopy::AutoCopy,
@@ -345,7 +345,7 @@ pub struct PalcoApp {
     saving: Option<std::sync::mpsc::Receiver<Option<Result<PathBuf, String>>>>,
     /// Files to open: double-clicked, or given to a second Palco (see single.rs).
     to_open: Vec<PathBuf>,
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
     handed: Option<std::sync::mpsc::Receiver<Vec<PathBuf>>>,
     /// The screen is being kept on.
     awake: bool,
@@ -368,7 +368,7 @@ pub struct PalcoApp {
     rec_song: Option<u64>,
     link_input: String,
     battery: Option<u8>,
-    battery_at: Option<std::time::Instant>,
+    battery_at: Option<crate::os::time::Instant>,
     /// where attached files are kept
     files_dir: Option<PathBuf>,
     pub(crate) conn: connect::ConnState,
@@ -427,7 +427,7 @@ pub(crate) const CHORD_COLORS: [(&str, Color32); 6] = [
 fn recover_library(path: &Path, backups: Option<&Path>, err: &str) -> (Library, String, bool) {
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S");
     let kept = path.with_file_name(format!("library-ilegivel-{stamp}.json"));
-    let kept_ok = std::fs::copy(path, &kept).is_ok();
+    let kept_ok = crate::os::fs::copy(path, &kept).is_ok();
     let mut tries = vec![path.with_extension("tmp")];
     if let Some(d) = backups {
         tries.push(d.join("palco-copia-de-seguranca.json"));
@@ -436,7 +436,7 @@ fn recover_library(path: &Path, backups: Option<&Path>, err: &str) -> (Library, 
     let found = tries
         .iter()
         .filter_map(|p| Library::load(p).filter(|l| !l.songs.is_empty()).map(|l| (p, l)))
-        .max_by_key(|(p, _)| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        .max_by_key(|(p, _)| crate::os::fs::metadata(p).and_then(|m| m.modified()).ok());
     let kept_txt = if kept_ok { crate::tf!("O ficheiro original ficou guardado em {}.", kept.display()) } else { String::new() };
     match found {
         Some((from, l)) => {
@@ -459,7 +459,11 @@ impl PalcoApp {
         let export_dir = if shot {
             None
         } else {
-            dirs::document_dir().filter(|_| std::env::var_os("PALCO_DATA").is_none()).map(|d| d.join("Palco")).or_else(|| launch.data_dir.clone().map(|d| d.join("exports")))
+            #[cfg(target_arch = "wasm32")]
+            let documents: Option<PathBuf> = None;
+            #[cfg(not(target_arch = "wasm32"))]
+            let documents = dirs::document_dir();
+            documents.filter(|_| std::env::var_os("PALCO_DATA").is_none()).map(|d| d.join("Palco")).or_else(|| launch.data_dir.clone().map(|d| d.join("exports")))
         };
         let mut alert = None;
         let mut no_backup = false;
@@ -563,7 +567,7 @@ impl PalcoApp {
             tempo_menu: None,
             tempo_seen: 0.0,
             fonts_classic: None,
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             studio: Default::default(),
             next_token: 0,
             auto_copy: Default::default(),
@@ -571,7 +575,7 @@ impl PalcoApp {
             picking: None,
             saving: None,
             to_open: launch.files,
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             handed: launch.data_dir.as_ref().filter(|_| !shot).map(|d| {
                 let ctx = cc.egui_ctx.clone();
                 crate::single::watch(d, move || ctx.request_repaint())
@@ -592,7 +596,7 @@ impl PalcoApp {
             link_input: String::new(),
             battery: None,
             battery_at: None,
-            files_dir: if shot { Some(std::env::temp_dir().join("palco-shot-anexos")) } else { launch.data_dir.clone().map(|d| d.join("anexos")) },
+            files_dir: if shot { Some(crate::os::temp_dir().join("palco-shot-anexos")) } else { launch.data_dir.clone().map(|d| d.join("anexos")) },
             conn: Default::default(),
             sync: Default::default(),
             present: Default::default(),
@@ -726,7 +730,7 @@ impl PalcoApp {
             // sheet music check: the current chart printed to PDF and shown as sheet music
             Some("sheet") | Some("sheethalf") if shot => {
                 if let Some((_, path)) = app.make_pdf(None) {
-                    let dir = app.files_dir.clone().unwrap_or_else(std::env::temp_dir);
+                    let dir = app.files_dir.clone().unwrap_or_else(crate::os::temp_dir);
                     if let Ok(id) = app.lib.song_from_file(&path, &dir) {
                         app.open_song(id, 0.0);
                         app.sheet.half = launch.open.as_deref() == Some("sheethalf");
@@ -831,20 +835,20 @@ impl PalcoApp {
             Some("tempomenu") => app.tempo_menu = Some(Rect::NOTHING),
             // Estúdio IA: the start screen, or a finished analysis from a dump
             // made by the engine ("studiodump:<folder>|<recording>")
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             Some("studio") => app.open_studio(None),
             // the band link from the start: leading, or following the leader at an address
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             Some("lead") => app.band_lead(0.0),
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             Some(o) if o.starts_with("follow:") => app.band_follow(o["follow:".len()..].to_string()),
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             Some(o) if o.starts_with("studiodump:") => {
                 let rest = &o["studiodump:".len()..];
                 let (dir, rec) = rest.split_once('|').unwrap_or((rest, ""));
                 let dir = std::path::PathBuf::from(dir);
-                let raw = |n: &str| std::fs::read(dir.join(n)).unwrap_or_default().chunks(4).filter(|c| c.len() == 4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
-                let words: Vec<crate::studio::Word> = serde_json::from_slice(&std::fs::read(dir.join("words.json")).unwrap_or_default()).unwrap_or_default();
+                let raw = |n: &str| crate::os::fs::read(dir.join(n)).unwrap_or_default().chunks(4).filter(|c| c.len() == 4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<f32>>();
+                let words: Vec<crate::studio::Word> = serde_json::from_slice(&crate::os::fs::read(dir.join("words.json")).unwrap_or_default()).unwrap_or_default();
                 let (mix, voice) = (raw("mix.f32"), raw("voice.f32"));
                 app.open_studio((!rec.is_empty()).then(|| std::path::PathBuf::from(rec)));
                 if !mix.is_empty() {
@@ -886,7 +890,7 @@ impl PalcoApp {
                 app.panel = Some(Panel::LyricsOnly);
             }
             // Estúdio IA with a recording chosen and its lyrics looked for ("studiolyrics:<recording>|<title>|<artist>")
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             Some(o) if o.starts_with("studiolyrics:") => {
                 let p: Vec<&str> = o["studiolyrics:".len()..].split('|').collect();
                 app.open_studio(Some(std::path::PathBuf::from(p[0])));
@@ -1061,7 +1065,7 @@ impl PalcoApp {
             self.turn_page(1, now);
         }
         self.auto.progress = self.page as f32 / (self.page_count - 1) as f32;
-        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        ctx.request_repaint_after(crate::os::time::Duration::from_millis(100));
     }
 
     /// Scroll to `y`, easing.
@@ -1288,10 +1292,10 @@ impl PalcoApp {
         self.lib.last_backup = now;
         let path = dir.join("palco-copia-de-seguranca.json");
         // the week before stays too
-        if path.exists() {
-            let _ = std::fs::copy(&path, dir.join("palco-copia-de-seguranca-anterior.json"));
+        if crate::os::is_file(&path) {
+            let _ = crate::os::fs::copy(&path, dir.join("palco-copia-de-seguranca-anterior.json"));
         }
-        if std::fs::create_dir_all(&dir).is_ok() && self.lib.save(&path).is_ok() {
+        if crate::os::fs::create_dir_all(&dir).is_ok() && self.lib.save(&path).is_ok() {
             if let Some(p) = &self.data_file {
                 let _ = self.lib.save(p);
             }
@@ -1352,7 +1356,7 @@ impl PalcoApp {
 
     /// Until somebody chooses: there on a computer, put away on a tablet.
     fn rail_open(&self) -> bool {
-        self.lib.settings.rail_open.unwrap_or(!cfg!(any(target_os = "android", target_os = "ios")))
+        self.lib.settings.rail_open.unwrap_or(!cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))
     }
 
     /// Bring the side bar back, or put it away; it stays so the next time.
@@ -1385,7 +1389,7 @@ impl PalcoApp {
                 draw_mark(ui.painter(), pos2(full.right() - col / 2.0, burger.center().y + 1.0));
 
                 let mut items = vec![NavItem::Songs, NavItem::Sets, NavItem::Calendar, NavItem::Tracks];
-                if !cfg!(any(target_os = "android", target_os = "ios")) {
+                if !cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) {
                     items.push(NavItem::Studio);
                 }
                 items.extend([NavItem::Link, NavItem::Style, NavItem::More]);
@@ -1467,9 +1471,9 @@ impl PalcoApp {
             NavItem::More => Some(Panel::Utilities),
             _ => None,
         };
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         let studio = self.studio.open;
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
         let studio = false;
         let in_sets = self.songs_tab == 1;
         let active = match item {
@@ -1516,7 +1520,7 @@ impl PalcoApp {
         self.tempo_menu = None;
         match item {
             NavItem::Songs | NavItem::Sets => {
-                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
                 {
                     self.studio.open = false;
                 }
@@ -1528,7 +1532,7 @@ impl PalcoApp {
                 }
             }
             NavItem::Studio => {
-                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
                 if studio {
                     self.studio.open = false;
                 } else {
@@ -1617,9 +1621,9 @@ impl PalcoApp {
     }
 
     fn in_studio(&self) -> bool {
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         return self.studio.open;
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
         false
     }
 
@@ -1655,7 +1659,7 @@ impl PalcoApp {
             }
             draw_icon(ui.painter(), Icon::Songs, r.center(), if active { APP_COLOR } else { MENUBAR_FG });
             if resp.clicked() {
-                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
                 {
                     self.studio.open = false;
                 }
@@ -4031,7 +4035,7 @@ impl PalcoApp {
                     ui.painter().galley(r.center() - g.size() / 2.0, g, Color32::WHITE);
                 });
                 anim::pop(ctx, area.response.layer_id, egui::Vec2::ZERO);
-                ctx.request_repaint_after(std::time::Duration::from_secs_f64((until - now).max(0.0) + 0.02));
+                ctx.request_repaint_after(crate::os::time::Duration::from_secs_f64((until - now).max(0.0) + 0.02));
             }
         }
         if let Some((msg, until)) = self.toast.clone() {
@@ -4046,7 +4050,7 @@ impl PalcoApp {
                     ui.painter().galley(r.center() - g.size() / 2.0, g, Color32::WHITE);
                 });
                 anim::pop(ctx, area.response.layer_id, vec2(0.0, 14.0));
-                ctx.request_repaint_after(std::time::Duration::from_secs_f64((until - now).max(0.0) + 0.02));
+                ctx.request_repaint_after(crate::os::time::Duration::from_secs_f64((until - now).max(0.0) + 0.02));
             }
         }
         if self.full_screen {
@@ -4241,7 +4245,7 @@ impl PalcoApp {
             let [w, h] = img.size;
             if let Some(buf) = image::RgbaImage::from_raw(w as u32, h as u32, img.as_raw().to_vec()) {
                 if let Some(dir) = path.parent() {
-                    let _ = std::fs::create_dir_all(dir);
+                    let _ = crate::os::fs::create_dir_all(dir);
                 }
                 if let Err(e) = buf.save(&path) {
                     eprintln!("could not save screenshot: {e}");
@@ -4371,9 +4375,9 @@ impl eframe::App for PalcoApp {
         }
         if !self.full_screen {
             self.nav(ctx);
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             let studio = self.studio.open;
-            #[cfg(any(target_os = "android", target_os = "ios"))]
+            #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
             let studio = false;
             if self.songs_docked(ctx) && !studio {
                 // room beside the song for the library
@@ -4384,19 +4388,19 @@ impl eframe::App for PalcoApp {
             self.zoom_menu_popup(ctx);
         }
         // the screen must not go dark in the middle of a song or of the Studio's work
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         let working = self.studio.job.is_some();
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
         let working = false;
         let awake = !self.shot_mode && (self.current.is_some() || working);
         if awake != self.awake {
             self.awake = awake;
             crate::ime::keep_awake(awake);
         }
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         self.open_files(ctx, now);
         // Estúdio IA takes the whole window (computer)
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         if self.studio.open {
             self.studio_view(ctx, now);
             self.panels(ctx, now);
@@ -4406,7 +4410,7 @@ impl eframe::App for PalcoApp {
             return;
         }
         // an audio file dropped on the window opens it in the Studio
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
         {
             let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect());
             self.bring_in(&dropped, now);
@@ -4440,8 +4444,15 @@ impl eframe::App for PalcoApp {
         self.overlays(ctx, now);
         self.drawing_toolbar(ctx);
         self.accent_bar(ctx, now);
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
         self.phone_clipboard(ctx);
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.copy_reminder(ctx, now);
+            if let Some(p) = &self.player {
+                p.pump();
+            }
+        }
         // Android keyboard: up while a text field has the cursor.
         let typing = ctx.output(|o| o.ime.is_some());
         if typing != self.ime_on {
@@ -4456,7 +4467,7 @@ impl eframe::App for PalcoApp {
             if now - self.metro.start > SOUND_TAIL {
                 self.sound = None;
             } else {
-                ctx.request_repaint_after(std::time::Duration::from_secs_f64(SOUND_TAIL));
+                ctx.request_repaint_after(crate::os::time::Duration::from_secs_f64(SOUND_TAIL));
             }
         }
         self.tuner_tick(ctx, now);
@@ -4605,20 +4616,20 @@ mod tests {
     }
     #[test]
     fn an_unreadable_library_is_kept_and_recovered() {
-        let dir = std::env::temp_dir().join(format!("palco-recover-{}", std::process::id()));
+        let dir = crate::os::temp_dir().join(format!("palco-recover-{}", std::process::id()));
         let backups = dir.join("Palco");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&backups).unwrap();
+        let _ = crate::os::fs::remove_dir_all(&dir);
+        crate::os::fs::create_dir_all(&backups).unwrap();
         let path = dir.join("library.json");
-        std::fs::write(&path, "{ \"songs\": [ broken").unwrap();
+        crate::os::fs::write(&path, "{ \"songs\": [ broken").unwrap();
         assert!(matches!(Library::load_checked(&path), library::Loaded::Unreadable(_)));
         assert!(matches!(Library::load_checked(&dir.join("none.json")), library::Loaded::Missing));
         // no copy anywhere: the examples, nothing recovered, the file kept aside
         let (_, msg, ok) = recover_library(&path, Some(&backups), "x");
         assert!(!ok, "{msg}");
-        let kept: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("library-ilegivel-")).collect();
+        let kept: Vec<_> = crate::os::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("library-ilegivel-")).collect();
         assert_eq!(kept.len(), 1);
-        assert_eq!(std::fs::read_to_string(kept[0].path()).unwrap(), "{ \"songs\": [ broken");
+        assert_eq!(crate::os::fs::read_to_string(kept[0].path()).unwrap(), "{ \"songs\": [ broken");
         // a weekly backup: taken back
         let mut good = Library::default();
         good.add_song("Minha\n\n[C]Lá\n".into());
@@ -4626,13 +4637,13 @@ mod tests {
         let (l, msg, ok) = recover_library(&path, Some(&backups), "x");
         assert!(ok, "{msg}");
         assert_eq!(l.songs.len(), 1);
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = crate::os::fs::remove_dir_all(&dir);
     }
 }
 
 /// The small line under the song lists: where the other options are.
 fn more_options_hint() -> &'static str {
-    if cfg!(any(target_os = "android", target_os = "ios")) {
+    if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) {
         tr("Mantenha o dedo numa música para mais opções (editar, favorita, pasta, alinhamento…).")
     } else {
         tr("Clique com o botão direito numa música para mais opções (editar, favorita, pasta, alinhamento…).")
