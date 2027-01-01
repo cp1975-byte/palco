@@ -141,6 +141,9 @@ pub fn field(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
 pub fn apply(ctx: &egui::Context) {
     // there from the very first picture: the titles ask for the bold face
     set_fonts(ctx, false);
+    // Palco has one look: a computer set to light would otherwise bring egui's own, and
+    // dark words on a dark panel
+    ctx.set_theme(egui::Theme::Dark);
     let mut style = (*ctx.style()).clone();
     let mut v = egui::Visuals::dark();
     v.panel_fill = WINDOW_BG;
@@ -290,3 +293,19 @@ pub const LIBRARY_W: f32 = 430.0;
 
 /// Room a wide page leaves at its right, so the play strip covers no text.
 pub const STRIP_ROOM: f32 = 66.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A Mac or Windows in light mode: the colours stay Palco's.
+    #[test]
+    fn a_light_system_does_not_change_the_colours() {
+        let ctx = egui::Context::default();
+        let light = || egui::RawInput { system_theme: Some(egui::Theme::Light), ..Default::default() };
+        let _ = ctx.run(light(), |_| {});
+        apply(&ctx);
+        let _ = ctx.run(light(), |ctx| assert_eq!(ctx.style().visuals.panel_fill, WINDOW_BG));
+        assert_eq!(ctx.style().visuals.extreme_bg_color, SEARCH_BG);
+    }
+}

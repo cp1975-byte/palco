@@ -29,6 +29,7 @@ Descargue desde la página Releases: la app de Android (APK); para Linux, el `.d
 
 - **Mac, iPhone y iPad**: el mismo Palco, con la misma biblioteca. En el Mac, con el Estudio IA; en el iPhone y el iPad, con las pantallas del propio sistema para archivos, compartir e imprimir, pedales para pasar página, y canciones abiertas directamente desde otras apps.
 - **Cualquier ordenador se sincroniza con cualquier móvil y tableta**: Windows, Mac o Linux por un lado; Android, iPhone o iPad por el otro.
+- **Ordenadores en modo claro**: los textos y campos que apenas se leían en un Mac o PC con colores claros mantienen los colores de Palco.
 - **Dispositivos encontrados en más redes**: además de anunciarse, los ordenadores y los líderes de la banda responden ahora a quien pregunta. Así se encuentran donde el router bloquea los anuncios, y en el iPhone, que no puede oírlos. Los dos dispositivos necesitan esta versión.
 
 ### 0.11.2

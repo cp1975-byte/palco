@@ -9,8 +9,12 @@ device=$(python3 packaging/apple/simulator.py iPhone)
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" $app
+# only the screen, without the drawn phone around it
+defaults write com.apple.iphonesimulator ShowChrome -bool false
 open -a Simulator --args -CurrentDeviceUDID "$device"
 sleep 15
+# out of the way of any question of the Mac's, in the middle of its screen
+osascript -e 'tell application "System Events" to tell process "Simulator" to set position of window 1 to {0, 30}'
 start() {
     SIMCTL_CHILD_PALCO_LANG=pt SIMCTL_CHILD_PALCO_OPEN=$1 xcrun simctl launch --terminate-running-process "$device" $id >/dev/null
     sleep 6
@@ -24,23 +28,27 @@ touch_at() {
     w=$(osascript -e 'tell application "System Events" to tell process "Simulator" to get {position, size} of window 1')
     cliclick "c:$(python3 -c "
 x, y, w, h = [int(v) for v in '$w'.split(',')]
-bar = 28
+bar = h - w * 874 / 402
+print('window', x, y, w, h, file=__import__('sys').stderr)
 print(f'{int(x + w * $1)},{int(y + bar + (h - bar) * $2)}')")"
     sleep 2
 }
 start welcome
 picture page1
-cliclick kp:arrow-right
+osascript -e 'tell application "System Events" to key code 124'
 sleep 2
 picture page2
 start songs
 touch_at 0.5 0.24
 picture keyboard
-cliclick "t:nascer"
+osascript -e 'tell application "System Events" to keystroke "nascer"'
 sleep 2
 picture typed
 start songs
 printf 'grace' | xcrun simctl pbcopy "$device"
 touch_at 0.5 0.24
 picture paste
+# the button, over the keyboard or at the bottom
+touch_at 0.87 0.932
+picture pasted
 screencapture -x "$shots/typing-desktop.png"

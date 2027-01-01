@@ -29,6 +29,7 @@ Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ub
 
 - **Mac, iPhone and iPad**: the same Palco, with the same library. On the Mac with the AI Studio; on the iPhone and iPad with the system's own file, share and print screens, page-turning pedals, and songs opened straight from other apps.
 - **Every computer syncs with every phone and tablet**: Windows, Mac or Linux on one side, Android, iPhone or iPad on the other.
+- **Computers set to light mode**: words and boxes that could hardly be read on a Mac or PC with light colours keep Palco's own.
 - **Devices found on more networks**: besides announcing themselves, computers and band leaders now answer whoever asks, so they are found where the router blocks announcements, and on the iPhone, which cannot hear them. Both devices need this version.
 
 ### 0.11.2

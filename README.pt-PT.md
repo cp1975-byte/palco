@@ -29,6 +29,7 @@ Descarregue na página Releases: a app Android (APK); para Linux, o `.deb` (Ubun
 
 - **Mac, iPhone e iPad**: o mesmo Palco, com a mesma biblioteca. No Mac, com o Estúdio IA; no iPhone e no iPad, com os ecrãs do próprio sistema para ficheiros, partilha e impressão, pedais de virar página, e músicas abertas diretamente a partir de outras apps.
 - **Qualquer computador sincroniza com qualquer telemóvel e tablet**: Windows, Mac ou Linux de um lado; Android, iPhone ou iPad do outro.
+- **Computadores em modo claro**: textos e campos que mal se liam num Mac ou PC com cores claras mantêm as cores do Palco.
 - **Aparelhos encontrados em mais redes**: além de se anunciarem, os computadores e os líderes da banda respondem agora a quem pergunta. Assim são encontrados onde o router bloqueia os anúncios, e no iPhone, que não os pode ouvir. Os dois aparelhos precisam desta versão.
 
 ### 0.11.2
