@@ -14,9 +14,7 @@ sleep 20
 xcrun simctl openurl "$device" "http://localhost:8124/"
 sleep 45
 xcrun simctl io "$device" screenshot "$shots/safari-install.png"
-for s in first editor; do
-    xcrun simctl openurl "$device" "http://localhost:8124/?try&open=$s"
-    sleep 25
-    xcrun simctl io "$device" screenshot "$shots/safari-$s.png"
-done
+xcrun simctl openurl "$device" "http://localhost:8124/?try"
+sleep 25
+xcrun simctl io "$device" screenshot "$shots/safari-first.png"
 xcrun simctl shutdown "$device"

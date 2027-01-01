@@ -63,11 +63,6 @@ jobs:
           sleep 2
           node check-web.mjs chromium http://localhost:8123/ ../shots
           node check-web.mjs webkit http://localhost:8123/ ../shots
-      - name: TEMP pictures in the log
-        if: always()
-        run: |
-          sudo apt-get install -y imagemagick >/dev/null
-          for f in shots/webkit*.png; do convert "$f" -resize x700 -quality 45 /tmp/x.jpg && echo "PIC $(basename $f) $(base64 -w0 /tmp/x.jpg)"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -86,10 +81,6 @@ jobs:
           path: dist/web
       - name: Safari on an iPhone
         run: ./packaging/web/check-safari.sh shots
-      - name: TEMP pictures in the log
-        if: always()
-        run: |
-          for f in shots/*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/x.jpg >/dev/null && echo "PIC $(basename $f) $(base64 -i /tmp/x.jpg)"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
