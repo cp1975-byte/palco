@@ -1,0 +1,25 @@
+PALCO - MAC
+
+English
+1. Drag Palco to the Applications folder and open it from there.
+2. The first time, macOS says it cannot check who made the app. Close that message, open
+   System Settings > Privacy & Security, scroll down and click "Open Anyway" next to Palco.
+   It only asks once.
+
+Português
+1. Arraste o Palco para a pasta Aplicações (Applications) e abra-o a partir daí.
+2. Da primeira vez, o macOS diz que não consegue verificar quem fez a app. Feche essa mensagem,
+   abra Definições do Sistema > Privacidade e segurança, desça e carregue em "Abrir mesmo assim"
+   ao lado do Palco. Só pergunta uma vez.
+
+Français
+1. Faites glisser Palco dans le dossier Applications et ouvrez-le depuis ce dossier.
+2. La première fois, macOS indique qu'il ne peut pas vérifier l'auteur de l'app. Fermez ce message,
+   ouvrez Réglages Système > Confidentialité et sécurité, descendez et cliquez sur
+   « Ouvrir quand même » à côté de Palco. C'est demandé une seule fois.
+
+Español
+1. Arrastra Palco a la carpeta Aplicaciones (Applications) y ábrelo desde ahí.
+2. La primera vez, macOS dice que no puede comprobar quién hizo la app. Cierra ese mensaje, abre
+   Ajustes del Sistema > Privacidad y seguridad, baja y pulsa "Abrir igualmente" junto a Palco.
+   Solo lo pregunta una vez.

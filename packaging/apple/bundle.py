@@ -65,6 +65,7 @@ info = {
     "CFBundleDevelopmentRegion": "en",
     "CFBundleLocalizations": list(LANGS),
     "ITSAppUsesNonExemptEncryption": False,
+    "NSAppTransportSecurity": {"NSAllowsArbitraryLoadsInWebContent": True, "NSAllowsLocalNetworking": True},
     **texts("en"),
     "UTExportedTypeDeclarations": [
         imported("Palco backup", "org.palco.backup", ["palcobackup"], ["public.data"]),
@@ -89,7 +90,11 @@ if ios:
         "MinimumOSVersion": "15.0",
         "LSRequiresIPhoneOS": True,
         "UIDeviceFamily": [1, 2],
+        "UIRequiredDeviceCapabilities": ["arm64", "metal"],
         "UILaunchScreen": {},
+        # a mouse or trackpad on an iPad, and the faster screens of some iPhones
+        "UIApplicationSupportsIndirectInputEvents": True,
+        "CADisableMinimumFrameDurationOnPhone": True,
         "UISupportedInterfaceOrientations": every,
         "UISupportedInterfaceOrientations~ipad": every + ["UIInterfaceOrientationPortraitUpsideDown"],
         "UIStatusBarStyle": "UIStatusBarStyleLightContent",
@@ -100,8 +105,9 @@ if ios:
 else:
     info |= {
         "CFBundleIconFile": "palco",
-        "LSMinimumSystemVersionByArchitecture": {"arm64": "14.0", "x86_64": "12.0"},
+        "LSMinimumSystemVersionByArchitecture": {"arm64": "14.0", "x86_64": "13.4"},
         "NSHighResolutionCapable": True,
+        "NSSupportsAutomaticGraphicsSwitching": True,
         "LSApplicationCategoryType": "public.app-category.music",
     }
     info["CFBundleDocumentTypes"].append(opens("Recording", ["public.audio"], "Alternate"))

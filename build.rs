@@ -18,7 +18,7 @@ fn main() {
     println!("cargo:rerun-if-changed=packaging/windows/palco.ico");
     // what only the system of a Mac, an iPhone or an iPad can do
     if os == "macos" || os == "ios" {
-        cc::Build::new().file("apple/PalcoApple.m").flag("-fobjc-arc").flag("-Wno-deprecated-declarations").compile("palcoapple");
+        cc::Build::new().file("apple/PalcoApple.m").flag("-fobjc-arc").flag("-Wno-deprecated-declarations").flag("-Wno-unused-parameter").compile("palcoapple");
         let only: &[&str] = if os == "ios" { &["UIKit", "GameController", "UniformTypeIdentifiers"] } else { &["AppKit", "IOKit"] };
         for f in ["Foundation", "WebKit", "AVFoundation"].iter().chain(only) {
             println!("cargo:rustc-link-lib=framework={f}");

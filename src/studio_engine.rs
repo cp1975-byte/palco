@@ -123,6 +123,15 @@ fn ort_env() -> Result<ort::environment::Environment, String> {
     if let Some(env) = slot.as_ref() {
         return Ok(env.clone());
     }
+    // a Mac with an Intel processor: the library travels inside the app
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    if std::env::var_os("ORT_DYLIB_PATH").is_none() {
+        match std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("../Frameworks/libonnxruntime.dylib"))) {
+            // nothing else reads the environment at this moment: first use, under the lock
+            Some(p) if p.is_file() => std::env::set_var("ORT_DYLIB_PATH", p),
+            _ => return Err(tr("falta a biblioteca de separação da voz").to_string()),
+        }
+    }
     let env = ort::init().with_name("palco").build().map_err(|e| e.to_string())?;
     *slot = Some(env.clone());
     Ok(env)
@@ -716,9 +725,6 @@ pub fn start(path: PathBuf, opts: Options, cancel: Arc<AtomicBool>) -> Receiver<
 }
 
 fn run(path: &Path, opts: &Options, cancel: &Arc<AtomicBool>, tx: &Sender<Msg>) -> Result<Analysis, String> {
-    if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
-        return Err(tr("o Estúdio IA precisa de um Mac com processador Apple (M1 ou mais recente)").into());
-    }
     // PALCO_TIMES=1: how long each stage takes, on the terminal
     let t0 = std::time::Instant::now();
     let times = std::env::var_os("PALCO_TIMES").is_some();

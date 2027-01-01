@@ -99,8 +99,8 @@ sha2 = "0.11"
 [target.'cfg(not(any(target_os = "android", target_os = "ios", all(target_os = "macos", target_arch = "x86_64"))))'.dependencies]
 ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-rustls"] }
 
-# There is no ONNX Runtime for Macs with an Intel processor: it compiles without it, and
-# the Studio says it needs an Apple chip.
+# Macs with an Intel processor: there is no ONNX Runtime to build in, so Microsoft's own
+# library travels inside the app (packaging/apple/make-mac.sh).
 [target.'cfg(all(target_os = "macos", target_arch = "x86_64"))'.dependencies]
 ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
 

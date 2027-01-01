@@ -1,9 +1,9 @@
 #!/bin/bash
 # A real sync between the Mac app and the iPhone app (in the simulator), both with songs of
 # their own: in the end both must have all of them. Run on a Mac after make-ios.sh sim:
-#   check-sync.sh <the Mac program> [simulator name] [folder for the pictures]
+#   check-sync.sh <the Mac program> [folder for the pictures]
 set -e
-mac=$1 device=${2:-iPhone 17} shots=${3:-shots}
+mac=$1 device=$(python3 packaging/apple/simulator.py iPhone) shots=${2:-shots}
 app=dist/sim/Palco.app id=org.palco.app
 pc=$(mktemp -d)
 mkdir -p "$shots" "$pc/anexos"

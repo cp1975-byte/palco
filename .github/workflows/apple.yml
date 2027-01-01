@@ -12,8 +12,12 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
-  CARGO_TERM_COLOR: always
+  CARGO_TERM_COLOR: never
 
 jobs:
   mac:
@@ -22,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Tests
         run: cargo test --release --lib --no-default-features --features metal
         env:
@@ -37,7 +43,21 @@ jobs:
           done
           lipo -archs dist/mac/Palco.app/Contents/MacOS/palco
           vtool -show-build dist/mac/Palco.app/Contents/MacOS/palco | grep -E 'arch|minos'
+          ls "dist/mac/Palco.app/Contents/Frameworks"
           otool -L dist/mac/Palco.app/Contents/MacOS/palco
+      # like a double click in the Finder, with Palco closed and then open
+      - name: Files opened with Palco
+        run: |
+          lib="$HOME/Library/Application Support/Palco/library.json"
+          for n in Fechada Aberta; do
+            printf "$n no Finder\nBanda\n\n[C]La la [G]la\n" > "/tmp/$n.cho"
+            open -a "$PWD/dist/mac/Palco.app" "/tmp/$n.cho"
+            sleep 15
+          done
+          screencapture -x shots/mac-desktop.png || true
+          pkill -x palco
+          grep -c "no Finder" "$lib"
+          grep -q "Fechada no Finder" "$lib" && grep -q "Aberta no Finder" "$lib"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,6 +80,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       # the newest Xcode 26 (see make-ios.sh)
       - name: Xcode
         run: |
@@ -74,9 +96,7 @@ jobs:
         env:
           MACOSX_DEPLOYMENT_TARGET: "14.0"
       - name: Sync a Mac and an iPhone
-        run: |
-          phone=$(xcrun simctl list devices available | sed -n 's/^ *\(iPhone [^(]*[^( ]\) (.*/\1/p' | head -1)
-          ./packaging/apple/check-sync.sh target/release/palco "$phone" shots
+        run: ./packaging/apple/check-sync.sh target/release/palco shots
       - name: Pictures on an iPhone and an iPad
         run: ./packaging/apple/check-screens.sh shots
       - uses: actions/upload-artifact@v4

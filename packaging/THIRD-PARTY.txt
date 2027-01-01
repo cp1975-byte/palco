@@ -8,6 +8,10 @@ Copyright (c) 2026 ChordMini contributors (https://github.com/ptnghia-j/ChordMin
 Inter and Barlow (the lettering) — SIL Open Font License 1.1, Copyright (c) the Inter and
 Barlow project authors. (The license texts are in assets/fonts, with the source code.)
 
+ONNX Runtime (inside the Mac app, libonnxruntime.dylib) — MIT License
+Copyright (c) Microsoft Corporation (https://github.com/microsoft/onnxruntime).
+(The MIT License text is in LICENSE.)
+
 Dawn (libwebgpu_dawn.so / webgpu_dawn.dll) — BSD 3-Clause License
 
 Copyright 2017-2023 The Dawn & Tint Authors

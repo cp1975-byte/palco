@@ -2,7 +2,7 @@
 
 [English](README.md) · [Português (Portugal)](README.pt-PT.md) · **Español**
 
-Cancionero de código abierto para músicos, para Android y ordenador (Linux, Windows).
+Cancionero de código abierto para músicos, para Android, iPhone, iPad y ordenador (Windows, Mac, Linux).
 Cifrados (ChordPro y otros textos con acordes encima de la letra), repertorios, transposición, cejilla,
 instrumentos transpositores, estilos de acordes, metrónomo (luz intermitente + sonido), afinador cromático
 (micrófono), generador de notas, diagramas de acordes (guitarra/ukelele/piano), dibujo a mano,
@@ -21,9 +21,15 @@ Un manual dentro de la app explica todo lo que hace: Palco lo propone la primera
 |---|---|---|---|
 | ![canción](screenshots/song.png) | ![biblioteca](screenshots/library.png) | ![escenario](screenshots/stage-mode.png) | ![ajustes](screenshots/settings-french.png) |
 
-Descargue desde la página Releases: la app de Android (APK); para Linux, el `.deb` (Ubuntu, Debian, Mint, Pop!_OS), el `.rpm` (Fedora, openSUSE), la `.AppImage` (cualquier distribución: hágala ejecutable y ábrala), el paquete de Arch o el `.tar.gz` (descomprima y ejecute `./install.sh`) — distribuciones de 2024 en adelante; para Windows, el instalador `-setup.exe`.
+Descargue desde la página Releases: la app de Android (APK); para Linux, el `.deb` (Ubuntu, Debian, Mint, Pop!_OS), el `.rpm` (Fedora, openSUSE), la `.AppImage` (cualquier distribución: hágala ejecutable y ábrala), el paquete de Arch o el `.tar.gz` (descomprima y ejecute `./install.sh`) — distribuciones de 2024 en adelante; para Windows, el instalador `-setup.exe`; para Mac (macOS 14 o posterior con procesador Apple, macOS 13.4 con Intel), el `-mac.dmg`; para iPhone y iPad (iOS 15 o posterior), el `-iphone-ipad.ipa` (ver [iPhone y iPad](#iphone-y-ipad)).
 
 ## Novedades
+
+### 0.12.0
+
+- **Mac, iPhone y iPad**: el mismo Palco, con la misma biblioteca. En el Mac, con el Estudio IA; en el iPhone y el iPad, con las pantallas del propio sistema para archivos, compartir e imprimir, pedales para pasar página, y canciones abiertas directamente desde otras apps.
+- **Cualquier ordenador se sincroniza con cualquier móvil y tableta**: Windows, Mac o Linux por un lado; Android, iPhone o iPad por el otro.
+- **Dispositivos encontrados en más redes**: además de anunciarse, los ordenadores y los líderes de la banda responden ahora a quien pregunta. Así se encuentran donde el router bloquea los anuncios, y en el iPhone, que no puede oírlos. Los dos dispositivos necesitan esta versión.
 
 ### 0.11.2
 
@@ -276,6 +282,30 @@ de cambiar un archivo Java ejecute `android/build-dex.sh` (necesita Java y el ja
 El afinador necesita el permiso del micrófono (declarado en el manifiesto; concédalo en los
 ajustes de la app en el teléfono si no se le pide).
 
+## Mac
+
+    ./packaging/apple/make-mac.sh                # -> dist/Palco-<versión>-mac.dmg
+
+Se ejecuta en un Mac con Xcode, Rust y cmake, y hace una sola app para los dos tipos de procesador. `cargo build
+--no-default-features --features metal` compila solo el programa. La app publicada no tiene detrás una cuenta de pago de Apple,
+así que macOS pide una confirmación la primera vez (Ajustes del Sistema ▸ Privacidad y seguridad ▸
+"Abrir igualmente"; los pasos están dentro del `.dmg`).
+
+## iPhone y iPad
+
+    ./packaging/apple/make-ios.sh                # -> dist/Palco-<versión>-iphone-ipad.ipa
+    ./packaging/apple/make-ios.sh sim            # -> dist/sim/Palco.app, para el simulador
+    ./packaging/apple/check-sync.sh <programa del Mac>   # una sincronización real entre el Mac y el simulador
+
+Apple solo deja entrar apps firmadas con el Apple ID de alguien, y el `.ipa` no lleva firma. Instálelo con
+[AltStore](https://altstore.io) o [Sideloadly](https://sideloadly.io), desde un PC con Windows o un Mac, con su propio Apple ID:
+con uno gratuito hay que renovarlo cada 7 días. TestFlight y la App Store exigen una cuenta de desarrollador de Apple de pago.
+
+Se dibuja con wgpu (Metal). Lo que solo el sistema sabe hacer está en `apple/PalcoApple.m` (compartido con el Mac), llamado desde
+`src/apple.rs`. En un iPhone una app no puede usar anuncios para toda la red sin permiso de Apple; por eso los dispositivos se encuentran
+preguntando a cada dirección de la red (UDP 48733, `ask_around` en `src/app/connect.rs`).
+`.github/workflows/apple.yml` compila las dos en los Mac de GitHub, abre la app en los simuladores y sincroniza un Mac con un iPhone.
+
 ## Ordenador: Estudio IA y sincronización
 
 El Estudio IA funciona solo en el ordenador. En el primer uso descarga tres modelos en
@@ -289,7 +319,7 @@ grabaciones que tenga derecho a usar.
     ./target/release/palco --analyse song.mp3 [carpeta de modelos] [idioma]   # cifrado sin abrir la ventana
 
 Sincronización entre dispositivos: el ordenador escucha en el puerto TCP 48732 y se anuncia en el UDP 48730
-(el mismo puerto de anuncio que la conexión con la banda). La tableta envía su biblioteca; el ordenador la combina con
+(el mismo puerto de anuncio que la conexión con la banda); también responde en el UDP 48733 a quien pregunte por ordenadores. La tableta envía su biblioteca; el ordenador la combina con
 lo que ambos tenían en la última sincronización (a tres bandas) y los dos se quedan con el resultado.
 
 Tarjeta gráfica: la compilación normal (`gpu` viene activado) ejecuta Whisper en la tarjeta gráfica mediante Vulkan y la separación

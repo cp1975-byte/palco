@@ -34,10 +34,6 @@ typedef struct {
 
 static PalcoCallbacks cb;
 
-static void on_main(dispatch_block_t b) {
-    if (NSThread.isMainThread) b(); else dispatch_async(dispatch_get_main_queue(), b);
-}
-
 static NSString *str(const char *s) {
     return (s ? [NSString stringWithUTF8String:s] : nil) ?: @"";
 }
@@ -221,16 +217,22 @@ typedef NS_ENUM(NSInteger, PalcoWant) { WantPick, WantSave, WantPlace };
 }
 @end
 
+// The system's screens open once the frame being drawn has ended, never in the middle of it
+// (winit does not expect to be called back there).
+static void later(dispatch_block_t b) { dispatch_async(dispatch_get_main_queue(), b); }
+
 static bool show_picker(UIDocumentPickerViewController *p, int64_t token, PalcoWant want) {
-    UIViewController *from = top();
-    if (!from) return false;
     PalcoFiles *f = [PalcoFiles new];
     f.token = token;
     f.want = want;
     p.delegate = f;
     objc_setAssociatedObject(p, "palco", f, OBJC_ASSOCIATION_RETAIN);
-    [from presentViewController:p animated:YES completion:nil];
-    p.presentationController.delegate = f;
+    later(^{
+        UIViewController *from = top();
+        if (!from) return [f answer:@[]];
+        [from presentViewController:p animated:YES completion:nil];
+        p.presentationController.delegate = f;
+    });
     return true;
 }
 
@@ -284,26 +286,32 @@ bool palco_rewrite(int64_t token, const char *src, const char *mark) {
 }
 
 bool palco_share_text(const char *text) {
-    UIViewController *from = top();
-    if (!from) return false;
-    UIActivityViewController *c = [[UIActivityViewController alloc] initWithActivityItems:@[ str(text) ] applicationActivities:nil];
-    hang(c, from);
-    [from presentViewController:c animated:YES completion:nil];
+    NSString *t = str(text);
+    later(^{
+        UIViewController *from = top();
+        UIActivityViewController *c = [[UIActivityViewController alloc] initWithActivityItems:@[ t ] applicationActivities:nil];
+        hang(c, from);
+        [from presentViewController:c animated:YES completion:nil];
+    });
     return true;
 }
 
 bool palco_print(const char *path, const char *job) {
     NSURL *u = [NSURL fileURLWithPath:str(path)];
     if (![UIPrintInteractionController canPrintURL:u]) return false;
-    UIPrintInteractionController *p = UIPrintInteractionController.sharedPrintController;
     UIPrintInfo *info = UIPrintInfo.printInfo;
     info.jobName = str(job);
-    p.printInfo = info;
-    p.printingItem = u;
-    UIViewController *from = top();
-    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad)
-        return [p presentFromRect:CGRectMake(CGRectGetMidX(from.view.bounds), 60, 1, 1) inView:from.view animated:YES completionHandler:nil];
-    return [p presentAnimated:YES completionHandler:nil];
+    later(^{
+        UIPrintInteractionController *p = UIPrintInteractionController.sharedPrintController;
+        p.printInfo = info;
+        p.printingItem = u;
+        UIViewController *from = top();
+        if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad)
+            [p presentFromRect:CGRectMake(CGRectGetMidX(from.view.bounds), 60, 1, 1) inView:from.view animated:YES completionHandler:nil];
+        else
+            [p presentAnimated:YES completionHandler:nil];
+    });
+    return true;
 }
 
 /// The system's screen that connects Bluetooth MIDI pedals and keyboards. Not in the simulator.
@@ -314,8 +322,8 @@ bool palco_midi_bluetooth(void) {
     if (!k || !from) return false;
     UIViewController *c = [k new];
     UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:c];
-    c.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithSystemItem:UIBarButtonSystemItemDone primaryAction:[UIAction actionWithHandler:^(UIAction *a) { [n dismissViewControllerAnimated:YES completion:nil]; }] menu:nil];
-    [from presentViewController:n animated:YES completion:nil];
+    c.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone primaryAction:[UIAction actionWithHandler:^(UIAction *a) { [n dismissViewControllerAnimated:YES completion:nil]; }]];
+    later(^{ [from presentViewController:n animated:YES completion:nil]; });
     return true;
 }
 

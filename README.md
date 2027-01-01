@@ -2,7 +2,7 @@
 
 **English** · [Português (Portugal)](README.pt-PT.md) · [Español](README.es.md)
 
-Open-source songbook for musicians, for Android and desktop (Linux, Windows).
+Open-source songbook for musicians, for Android, iPhone, iPad and desktop (Windows, Mac, Linux).
 Chord charts (ChordPro and other chord-over-lyrics text), sets, transpose, capo,
 transposing instruments, chord styles, metronome (flashing + click sound), chromatic tuner
 (microphone), tone generator, chord diagrams (guitar/ukulele/piano), freehand drawing,
@@ -21,9 +21,15 @@ A manual inside the app explains everything it does: Palco offers it on first st
 |---|---|---|---|
 | ![song](screenshots/song.png) | ![library](screenshots/library.png) | ![stage](screenshots/stage-mode.png) | ![settings](screenshots/settings-french.png) |
 
-Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer.
+Download from the Releases page: the Android app (APK); for Linux the `.deb` (Ubuntu, Debian, Mint, Pop!_OS), `.rpm` (Fedora, openSUSE), `.AppImage` (any distribution: make it executable and open it), the Arch package or the `.tar.gz` (unpack, run `./install.sh`) — distributions from 2024 on; for Windows the `-setup.exe` installer; for the Mac (macOS 14 or newer with an Apple chip, macOS 13.4 with Intel) the `-mac.dmg`; for iPhone and iPad (iOS 15 or newer) the `-iphone-ipad.ipa` (see [iPhone and iPad](#iphone-and-ipad)).
 
 ## What's new
+
+### 0.12.0
+
+- **Mac, iPhone and iPad**: the same Palco, with the same library. On the Mac with the AI Studio; on the iPhone and iPad with the system's own file, share and print screens, page-turning pedals, and songs opened straight from other apps.
+- **Every computer syncs with every phone and tablet**: Windows, Mac or Linux on one side, Android, iPhone or iPad on the other.
+- **Devices found on more networks**: besides announcing themselves, computers and band leaders now answer whoever asks, so they are found where the router blocks announcements, and on the iPhone, which cannot hear them. Both devices need this version.
 
 ### 0.11.2
 
@@ -276,6 +282,30 @@ changing a Java file run `android/build-dex.sh` (needs Java and the Eclipse comp
 The tuner needs the microphone permission (declared in the manifest; allow it in the
 phone's app settings if it is not asked for).
 
+## Mac
+
+    ./packaging/apple/make-mac.sh                # -> dist/Palco-<version>-mac.dmg
+
+Runs on a Mac with Xcode, Rust and cmake, and makes one app for both kinds of processor. `cargo build
+--no-default-features --features metal` builds just the program. There is no paid Apple account behind the
+published one, so macOS asks for a confirmation the first time (System Settings ▸ Privacy & Security ▸
+"Open Anyway"; the steps are in the `.dmg`).
+
+## iPhone and iPad
+
+    ./packaging/apple/make-ios.sh                # -> dist/Palco-<version>-iphone-ipad.ipa
+    ./packaging/apple/make-ios.sh sim            # -> dist/sim/Palco.app, for the simulator
+    ./packaging/apple/check-sync.sh <Mac program>   # a real sync between the Mac and the simulator
+
+Apple only lets in apps signed by someone's Apple ID, and the `.ipa` carries no signature. Install it with
+[AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), from a Windows PC or a Mac, with your own Apple ID:
+with a free one it has to be renewed every 7 days. TestFlight and the App Store need a paid Apple developer account.
+
+Drawn with wgpu (Metal). What only the system can do is in `apple/PalcoApple.m` (shared with the Mac), called from
+`src/apple.rs`. An app may not use broadcasts on an iPhone without a permission from Apple, so devices are found by
+asking each address of the network (UDP 48733, `ask_around` in `src/app/connect.rs`).
+`.github/workflows/apple.yml` builds both on GitHub's Macs, opens the app in the simulators and syncs a Mac with an iPhone.
+
 ## Computer: AI Studio and sync
 
 The AI Studio runs only on the computer. On first use it downloads three models into
@@ -289,7 +319,7 @@ recordings you have the right to use.
     ./target/release/palco --analyse song.mp3 [models folder] [language]   # chart without the window
 
 Sync between devices: the computer listens on TCP port 48732 and announces itself on UDP 48730
-(the same beacon port as the band link). The tablet sends its library; the computer merges it with
+(the same beacon port as the band link); it also answers on UDP 48733 whoever asks for computers. The tablet sends its library; the computer merges it with
 what both had at the last sync (three-way) and both keep the result.
 
 Graphics card: the normal build (`gpu` is on by default) runs Whisper on the graphics card through Vulkan and the voice
