@@ -58,6 +58,14 @@ jobs:
           pkill -x palco
           grep -c "no Finder" "$lib"
           grep -q "Fechada no Finder" "$lib" && grep -q "Aberta no Finder" "$lib"
+      - name: TEMP pictures in the log
+        if: always()
+        run: |
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out /tmp/p.jpg >/dev/null 2>&1 || continue
+            echo "PIC $(basename $f) $(base64 -i /tmp/p.jpg | tr -d '\n')"
+          done
+          cat shots/mac.log 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -99,6 +107,14 @@ jobs:
         run: ./packaging/apple/check-sync.sh target/release/palco shots
       - name: Pictures on an iPhone and an iPad
         run: ./packaging/apple/check-screens.sh shots
+      - name: TEMP pictures in the log
+        if: always()
+        run: |
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out /tmp/p.jpg >/dev/null 2>&1 || continue
+            echo "PIC $(basename $f) $(base64 -i /tmp/p.jpg | tr -d '\n')"
+          done
+          cat shots/mac.log 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
