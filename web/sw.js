@@ -9,6 +9,9 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
   await c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })));
 })()));
 
+// the person chose to use it now (Palco asks)
+self.addEventListener("message", (e) => { if (e.data === "now") self.skipWaiting(); });
+
 // (only once no page uses the old version any more)
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);

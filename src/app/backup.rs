@@ -103,27 +103,14 @@ impl PalcoApp {
             self.lib.settings.copy_last = today.saturating_sub(11 * DAY);
             self.dirty = true;
         }
-        let playing = self.active_set.is_some() || self.metro.running;
-        if today < self.lib.settings.copy_last + 14 * DAY || playing || self.panel.is_some() || self.songs_open || self.ask_language {
+        if today < self.lib.settings.copy_last + 14 * DAY || !self.quiet_moment() {
             return;
         }
-        let safe = safe_rect(ctx);
-        let w = (safe.width() - 24.0).min(460.0);
-        let mut done = false;
-        egui::Area::new(egui::Id::new("copy_reminder")).order(egui::Order::Foreground).fixed_pos(egui::pos2(safe.center().x - w / 2.0, safe.top() + 8.0)).show(ctx, |ui| {
-            egui::Frame::new().fill(MENU_DARK_BG).stroke(egui::Stroke::new(1.0_f32, APP_COLOR)).corner_radius(10).inner_margin(12).show(ui, |ui| {
-                ui.set_width(w - 24.0);
-                ui.label(egui::RichText::new(tr("As suas músicas só estão neste aparelho. Se apagar o ícone do Palco, perdem-se: guarde uma cópia.")).size(14.0));
-                ui.horizontal(|ui| {
-                    if super::panels::primary_button(ui, tr("Guardar uma cópia"), SECONDARY) {
-                        self.save_backup_to(now);
-                        done = true;
-                    }
-                    done |= ui.button(tr("Mais tarde")).clicked();
-                });
-            });
-        });
-        if done {
+        let text = tr("As suas músicas só estão neste aparelho. Se apagar o ícone do Palco, perdem-se: guarde uma cópia.");
+        if let Some(yes) = self.notice(ctx, "copy_reminder", text, tr("Guardar uma cópia"), tr("Mais tarde")) {
+            if yes {
+                self.save_backup_to(now);
+            }
             self.lib.settings.copy_last = today;
             self.dirty = true;
         }

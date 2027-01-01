@@ -114,8 +114,17 @@ let told_full = false;
 
 // ---------------------------------------------------- called by the app
 
+let worker = null, looked = Date.now();
 globalThis.palco = {
   ready() { $("wait").hidden = true; },
+
+  // a newer version is kept and ready; to use it, this one has to go first
+  fresh: () => !!(worker?.waiting && navigator.serviceWorker.controller),
+  renew() {
+    navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
+    // (the songs are written every half second)
+    setTimeout(() => worker.waiting?.postMessage("now"), 1500);
+  },
 
   // everything that changed together is written together, or not at all
   keep(path, bytes, at) { batch.push([path, at ? { bytes: bytes.slice(), at } : null]); },
@@ -205,7 +214,10 @@ async function light() {
 
 async function start() {
   const q = new URLSearchParams(location.search);
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then((r) => {
+    worker = r;
+    r.addEventListener("updatefound", () => r.installing?.addEventListener("statechange", () => app?.palco_wake()));
+  }).catch(() => {});
   if (apple && !installed && !q.has("try")) {
     $("wait").hidden = true;
     await say(`<h1>${t.install}</h1><ol>${t.steps.map((s) => `<li>${s}</li>`).join("")}</ol><p>${t.why}</p>`, t.try);
@@ -237,7 +249,12 @@ async function start() {
     $("note").querySelector("small").textContent = why;
   }, 500);
   addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); else light(); });
+  document.addEventListener("visibilitychange", () => { 
+    if (document.hidden) return flush();
+    light();
+    // an app on the Home Screen can stay open for weeks
+    if (worker && Date.now() - looked > 6 * 3600e3) { looked = Date.now(); worker.update().catch(() => {}); }
+  });
   document.addEventListener("pointerup", () => { if (lit) light(); });
   // iOS scrolls the page to show the hidden text box; Palco makes room for the keyboard itself
   const settle = () => { scrollTo(0, 0); app.palco_wake(); };

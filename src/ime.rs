@@ -787,3 +787,15 @@ mod tests {
         assert!(seen > 10, "only {seen} methods found");
     }
 }
+
+/// Web version: a newer one is ready in this browser.
+#[cfg(target_arch = "wasm32")]
+pub fn new_version() -> bool {
+    imp::new_version()
+}
+
+/// Web version: start again with the newer one.
+#[cfg(target_arch = "wasm32")]
+pub fn use_new_version() {
+    imp::use_new_version()
+}

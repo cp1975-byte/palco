@@ -6,6 +6,7 @@ name: web
 on:
   push:
     branches: [main, web]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -88,8 +89,9 @@ jobs:
           name: palco-web-safari-pictures
           path: shots
 
+  # (only for a version, or by hand: people with the page open are told there is a new one)
   publish:
-    if: github.event_name != 'pull_request'
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: check
     runs-on: ubuntu-24.04
     permissions:

@@ -157,6 +157,7 @@ impl PalcoApp {
                 if let Some(p) = &self.data_file {
                     ui.label(RichText::new(p.display().to_string()).size(12.0).color(DARK_LABEL));
                 }
+                self.updates_part(ui);
             }
         });
         if done && !self.calendar_back(now) {

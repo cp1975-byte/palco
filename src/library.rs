@@ -203,6 +203,12 @@ pub struct Settings {
     pub copy_name: String,
     pub copy_last: u64,
     pub copy_error: String,
+    // a newer Palco: tell about it, when it was last looked for, the newest one seen and
+    // the one already answered to
+    pub update_tell: bool,
+    pub update_last: u64,
+    pub update_found: String,
+    pub update_seen: String,
     // MIDI channel 1-16 for messages sent when a song opens
     pub midi_channel: u8,
     // WebDAV: folder address, user and password, sync at start
@@ -318,6 +324,10 @@ impl Default for Settings {
             copy_name: String::new(),
             copy_last: 0,
             copy_error: String::new(),
+            update_tell: true,
+            update_last: 0,
+            update_found: String::new(),
+            update_seen: String::new(),
             midi_channel: 1,
             cloud_url: String::new(),
             cloud_user: String::new(),
@@ -1005,6 +1015,10 @@ impl Library {
             copy_name: keep.copy_name,
             copy_last: keep.copy_last,
             copy_error: keep.copy_error,
+            update_tell: keep.update_tell,
+            update_last: keep.update_last,
+            update_found: keep.update_found,
+            update_seen: keep.update_seen,
             language: keep.language,
             language_chosen: keep.language_chosen,
             ask_manual: keep.ask_manual,

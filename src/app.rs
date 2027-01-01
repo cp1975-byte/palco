@@ -20,6 +20,7 @@ mod stage;
 mod studio;
 mod tempo;
 mod tools;
+mod updates;
 
 use crate::i18n::tr;
 use crate::library::{self, ChordPosition, Library, SongSet, SortBy};
@@ -257,6 +258,7 @@ pub struct PalcoApp {
     ask_language: bool,
     /// First start, after the language: read the manual now?
     ask_manual: bool,
+    updates: updates::Updates,
     /// The manual: the open chapter (None: the list) and what is searched.
     manual_chapter: Option<usize>,
     calendar: calendar::CalState,
@@ -623,6 +625,7 @@ impl PalcoApp {
             shot_mode: shot,
             ask_language: false,
             ask_manual: false,
+            updates: Default::default(),
             manual_chapter: None,
             calendar: calendar::CalState::new(shot),
             manual_search: String::new(),
@@ -4446,6 +4449,7 @@ impl eframe::App for PalcoApp {
         self.accent_bar(ctx, now);
         #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
         self.phone_clipboard(ctx);
+        self.update_notice(ctx, now);
         #[cfg(target_arch = "wasm32")]
         {
             self.copy_reminder(ctx, now);

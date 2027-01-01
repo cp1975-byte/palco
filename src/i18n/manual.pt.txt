@@ -279,6 +279,7 @@ As preferências da app.
 - [Modo de pouca luz], barra das partes e música seguinte.
 - Barra de acentos ao escrever.
 - [Reabrir o alinhamento ao iniciar].
+- [Acerca]: a versão que tem, e se há uma mais recente. O Palco avisa quando houver; pode desligar o aviso aí.
 ## Perfis
 Guarde as definições com um nome, por exemplo Voz ou Guitarra, e troque com um toque. A conta da nuvem, o nome na banda e os pedais MIDI não mudam.
 ## Histórico e licença CCLI

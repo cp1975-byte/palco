@@ -31,6 +31,10 @@ extern "C" {
     fn touch() -> bool;
     #[wasm_bindgen(js_namespace = palco)]
     fn paste();
+    #[wasm_bindgen(js_namespace = palco, js_name = renew)]
+    pub fn use_new_version();
+    #[wasm_bindgen(js_namespace = palco, js_name = fresh)]
+    pub fn new_version() -> bool;
     #[wasm_bindgen(js_namespace = Math, js_name = random)]
     fn dice() -> f64;
 }
