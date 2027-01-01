@@ -107,6 +107,11 @@ jobs:
         run: ./packaging/apple/check-sync.sh target/release/palco shots
       - name: Pictures on an iPhone and an iPad
         run: ./packaging/apple/check-screens.sh shots
+      - name: Touch and type
+        continue-on-error: true
+        run: |
+          brew install cliclick
+          ./packaging/apple/check-typing.sh shots
       - name: TEMP pictures in the log
         if: always()
         run: |
