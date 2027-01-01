@@ -55,14 +55,15 @@ jobs:
           name: palco-web
           path: dist/web
       - name: Use it
+        timeout-minutes: 20
         run: |
           mkdir -p check && cp packaging/web/check-web.mjs check/ && cd check
           npm init -y >/dev/null && npm install playwright
           npx playwright install --with-deps webkit chromium
           python3 -m http.server -d ../dist/web 8123 >/dev/null 2>&1 &
           sleep 2
-          node check-web.mjs chromium http://localhost:8123/ ../shots
-          node check-web.mjs webkit http://localhost:8123/ ../shots
+          timeout 400 node check-web.mjs chromium http://localhost:8123/ ../shots
+          timeout 400 node check-web.mjs webkit http://localhost:8123/ ../shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
