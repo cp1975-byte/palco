@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8">
+<!-- The picture shown when the project or the web version is shared (1280x640).
+     make.sh draws it into packaging/social/preview.png -->
+<style>
+@font-face { font-family: B; src: url(../../assets/fonts/Barlow-Regular.ttf); }
+@font-face { font-family: B; font-weight: 600; src: url(../../assets/fonts/Barlow-SemiBold.ttf); }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1280px; height: 640px; overflow: hidden; position: relative; background: #15172a; color: #fff; font-family: B; }
+.text { position: absolute; left: 72px; top: 0; height: 640px; width: 600px; display: flex; flex-direction: column; justify-content: center; }
+.name { display: flex; align-items: center; gap: 28px; font-size: 124px; font-weight: 600; line-height: 1; letter-spacing: -2px; }
+.name img { width: 124px; border-radius: 28px; }
+h1 { font-size: 50px; font-weight: 600; line-height: 1.16; margin-top: 44px; }
+p { font-size: 29px; line-height: 1.4; margin-top: 26px; color: #b9bdd8; }
+.phone { position: absolute; width: 322px; border-radius: 40px; border: 9px solid #05060c; background: #05060c; overflow: hidden; }
+.phone img { display: block; width: 100%; }
+.back { left: 918px; top: 118px; }
+.front { left: 700px; top: 44px; box-shadow: 0 0 0 1px #3a3f63, 24px 24px 60px #05060ccc; }
+.back { box-shadow: 0 0 0 1px #3a3f63; }
+</style>
+<div class="phone back"><img src="../../screenshots/en/stage.png"></div>
+<div class="phone front"><img src="../../screenshots/en/song.png"></div>
+<div class="text">
+  <div class="name"><img src="../apple/icon-1024.png">Palco</div>
+  <h1>Your songs, chords<br>and setlists, on stage</h1>
+  <p>Free and open source<br>iPhone · iPad · Android · Windows · Mac · Linux</p>
+</div>

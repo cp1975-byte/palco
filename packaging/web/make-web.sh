@@ -21,7 +21,7 @@ if command -v wasm-opt >/dev/null; then
     wasm-opt -O2 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue $out/pkg/palco_bg.wasm -o $out/pkg/palco_bg.wasm
 fi
 cp web/index.html web/palco.js web/manifest.webmanifest web/sw.js $out/
-cp LICENSE packaging/THIRD-PARTY.txt $out/
+cp LICENSE packaging/THIRD-PARTY.txt packaging/social/preview.png $out/
 python3 - $out <<'PY'
 import sys
 from PIL import Image
