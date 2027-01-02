@@ -36,8 +36,8 @@ adb shell "cat /data/local/tmp/library.json > $lib"
 adb shell appops set $id REQUEST_INSTALL_PACKAGES allow
 before=$(version)
 start; sleep 20; shot notice
-adb shell input tap ${TAP_Y:-85 100}; sleep 25; shot ready
-adb shell input tap ${TAP_Y2:-70 118}; sleep 15; shot question
+adb shell input tap 85 70; sleep 25; shot ready
+adb shell input tap 60 87; sleep 15; shot question
 adb logcat -d -s Palco | tail -20; cat target/check/server.log
 # the system's own question
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml target/check/ui.xml >/dev/null
