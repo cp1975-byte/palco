@@ -11,14 +11,17 @@ body { width: 1280px; height: 640px; overflow: hidden; position: relative; backg
 .name img { width: 104px; border-radius: 24px; }
 h1 { font-size: 43px; font-weight: 600; line-height: 1.18; margin-top: 40px; }
 p { font-size: 27px; line-height: 1.42; margin-top: 24px; color: #b9bdd8; }
-.computer { position: absolute; left: 570px; top: 76px; width: 650px; }
+.computer { position: absolute; left: 556px; top: 58px; width: 640px; }
 .computer .screen { border: 11px solid #05060c; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px #3a3f63; background: #05060c; }
 .computer img { display: block; width: 100%; }
 .computer .base { height: 17px; margin: 1px -34px 0; border-radius: 3px 3px 16px 16px; background: #3a3f63; }
-.phone { position: absolute; left: 1016px; top: 176px; width: 212px; border-radius: 28px; border: 7px solid #05060c; background: #05060c; overflow: hidden; box-shadow: 0 0 0 1px #4a5080, -14px 18px 44px #05060ccc; }
-.phone img { display: block; width: 100%; }
+.tablet, .phone { position: absolute; border-style: solid; border-color: #05060c; background: #05060c; overflow: hidden; }
+.tablet { left: 948px; top: 196px; width: 290px; border-width: 10px; border-radius: 24px; box-shadow: 0 0 0 1px #4a5080, -14px 18px 44px #05060ccc; }
+.phone { left: 782px; top: 282px; width: 162px; border-width: 6px; border-radius: 24px; box-shadow: 0 0 0 1px #4a5080, -10px 16px 40px #05060ccc; }
+.tablet img, .phone img { display: block; width: 100%; }
 </style>
 <div class="computer"><div class="screen"><img src="../../screenshots/en/computer.png"></div><div class="base"></div></div>
+<div class="tablet"><img src="../../screenshots/en/tablet.png"></div>
 <div class="phone"><img src="../../screenshots/en/song.png"></div>
 <div class="text">
   <div class="name"><img src="../apple/icon-1024.png">Palco</div>
