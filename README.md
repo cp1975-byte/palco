@@ -87,7 +87,7 @@ Give it a recording and it writes the lyrics and the chords, for you to check an
 
 **How do I move them to another device?** Sync over WiFi between the computer and the phone, or save a copy in one and open it in the other.
 
-**How do I know there is a new version?** Palco tells you.
+**How do I know there is a new version?** Palco tells you. On Windows, Android and Linux (AppImage) it also installs it, with one tap; the web version too.
 
 **Something is wrong, or missing?** [Tell me here](https://github.com/cp1975-byte/palco/issues).
 

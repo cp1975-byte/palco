@@ -87,7 +87,7 @@ Dele una grabación y escribe la letra y los acordes, para que los revise y corr
 
 **¿Cómo las paso a otro dispositivo?** Sincronice el ordenador con el móvil por WiFi, o guarde una copia en uno y ábrala en el otro.
 
-**¿Cómo sé que hay una versión nueva?** Palco avisa.
+**¿Cómo sé que hay una versión nueva?** Palco avisa. En Windows, Android y Linux (AppImage) también la instala, con un toque; la versión web también.
 
 **¿Algo no funciona, o falta?** [Dígamelo aquí](https://github.com/cp1975-byte/palco/issues).
 

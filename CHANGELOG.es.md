@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · [Português (Portugal)](CHANGELOG.pt-PT.md) · **Español**
 
+## 0.13.0
+
+- **Palco se actualiza solo**: cuando hay una versión nueva, "Actualizar ahora" la descarga y la instala en Windows, en Android (que pregunta primero) y en Linux con la AppImage. Las canciones se quedan como están. Cada archivo se compara con el publicado antes de usarlo. En el Mac y con los demás paquetes de Linux, Palco abre la página de descarga; en el iPhone, la app se sigue instalando con el ordenador.
+
 ## 0.12.0
 
 - **Mac, iPhone y iPad**: el mismo Palco, con la misma biblioteca. En el Mac, con el Estudio IA; en el iPhone y el iPad, con las pantallas del propio sistema para archivos, compartir e imprimir, pedales para pasar página, y canciones abiertas directamente desde otras apps.

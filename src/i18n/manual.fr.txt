@@ -279,7 +279,7 @@ Les préférences de l'app.
 - [Modo de pouca luz], barre des parties et chanson suivante.
 - Barre d'accents pendant l'écriture.
 - [Reabrir o alinhamento ao iniciar].
-- [Acerca] : la version que vous avez, et s'il y en a une plus récente. Palco vous prévient quand il y en a une ; vous pouvez désactiver cela ici.
+- [Acerca] : la version que vous avez, et s'il y en a une plus récente. Palco vous prévient quand il y en a une et, sur Windows, Android et Linux (AppImage), il peut aussi l'installer ; vous pouvez désactiver cela ici.
 ## Profils
 Enregistrez les réglages sous un nom, par exemple Voix ou Guitare, et changez d'un toucher. Le compte du cloud, le nom dans le groupe et les pédales MIDI ne changent pas.
 ## Historique et licence CCLI

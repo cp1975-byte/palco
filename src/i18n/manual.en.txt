@@ -279,7 +279,7 @@ The preferences of the app.
 - [Modo de pouca luz], the bar of parts and the next song.
 - Accent bar while typing.
 - [Reabrir o alinhamento ao iniciar].
-- [Acerca]: the version you have, and whether there is a newer one. Palco tells you when there is; you can turn that off there.
+- [Acerca]: the version you have, and whether there is a newer one. Palco tells you when there is, and on Windows, Android and Linux (AppImage) it can install it too; you can turn that off there.
 ## Profiles
 Save the settings under a name, for example Voice or Guitar, and switch with one tap. The cloud account, the name in the band and the MIDI pedals do not change.
 ## History and CCLI licence

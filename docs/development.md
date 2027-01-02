@@ -72,6 +72,13 @@ changing a Java file run `android/build-dex.sh` (needs Java and the Eclipse comp
 The tuner needs the microphone permission (declared in the manifest; allow it in the
 phone's app settings if it is not asked for).
 
+`.github/workflows/android.yml` checks the app in an emulator and, for a version tag, builds the signed `.apk` and attaches it to
+the release. For that the repository needs the secret `ANDROID_KEYSTORE`: the key file in base64 (`base64 -w0 ~/.android/debug.keystore`),
+and `ANDROID_KEYSTORE_PASSWORD` when the password is not `android`. It must be the key of the earlier versions, or phones refuse the update.
+
+Updates (`src/renew.rs`): the app reads the list of releases, downloads the file for its system and uses it only when its SHA-256 is
+the one GitHub gives. `palco --update` does the same without the window; `packaging/*/check-update.*` test it on each system.
+
 ## Mac
 
     ./packaging/apple/make-mac.sh                # -> dist/Palco-<version>-mac.dmg

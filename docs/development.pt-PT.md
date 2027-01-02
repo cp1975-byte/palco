@@ -72,6 +72,13 @@ de mudar um ficheiro Java execute `android/build-dex.sh` (precisa de Java e do j
 O afinador precisa da autorização do microfone (declarada no manifesto; autorize-a nas
 definições da app no telemóvel se não for pedida).
 
+O `.github/workflows/android.yml` testa a app num emulador e, numa etiqueta de versão, compila o `.apk` assinado e junta-o à versão.
+Para isso o repositório precisa do segredo `ANDROID_KEYSTORE`: o ficheiro da chave em base64 (`base64 -w0 ~/.android/debug.keystore`),
+e de `ANDROID_KEYSTORE_PASSWORD` quando a palavra-passe não é `android`. Tem de ser a chave das versões anteriores, ou os telemóveis recusam a atualização.
+
+Atualizações (`src/renew.rs`): a app lê a lista de versões, descarrega o ficheiro do seu sistema e só o usa quando o SHA-256 é
+o que o GitHub indica. `palco --update` faz o mesmo sem a janela; os `packaging/*/check-update.*` testam-no em cada sistema.
+
 ## Mac
 
     ./packaging/apple/make-mac.sh                # -> dist/Palco-<versão>-mac.dmg

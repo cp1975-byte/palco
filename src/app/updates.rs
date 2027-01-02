@@ -223,7 +223,7 @@ impl PalcoApp {
     fn ready_text(&self) -> (String, &'static str) {
         let found = self.updates.ready.as_ref().map_or("", |r| r.version.as_str());
         if cfg!(target_os = "android") {
-            (crate::tf!("O Palco {found} está pronto. O Android pergunta se o quer instalar. As músicas ficam."), tr("Instalar"))
+            (crate::tf!("O Palco {found} está pronto. O Android instala-o e fecha o Palco; depois abra-o de novo."), tr("Instalar"))
         } else {
             (crate::tf!("O Palco {found} está pronto. O Palco fecha e volta a abrir já atualizado. As músicas ficam."), tr("Fechar e atualizar"))
         }
