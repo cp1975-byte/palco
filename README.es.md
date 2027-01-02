@@ -13,7 +13,7 @@
 | Su dispositivo | Qué hacer |
 |---|---|
 | **iPhone o iPad** | Abra **[cp1975-byte.github.io/palco](https://cp1975-byte.github.io/palco/)** en Safari y elija Compartir ▸ **Añadir a pantalla de inicio**. Un minuto. |
-| **Android** (8 o posterior) | Descargue la **[app (.apk)](https://github.com/cp1975-byte/palco/releases/download/v0.11.2/palco-0.11.2.apk)** y ábrala. Android pide permiso para instalarla. |
+| **Android** (8 o posterior) | Descargue el `.apk` de la **[versión más reciente](https://github.com/cp1975-byte/palco/releases/latest)** y ábralo. Android pide permiso para instalarlo. |
 | **Windows** | Descargue el archivo que acaba en `-setup.exe` de la **[versión más reciente](https://github.com/cp1975-byte/palco/releases/latest)** y ábralo. |
 | **Mac** (macOS 14, o 13.4 con Intel) | Descargue el `-mac.dmg` de la **[versión más reciente](https://github.com/cp1975-byte/palco/releases/latest)**. Los pasos están dentro. |
 | **Linux** (de 2024 en adelante) | En la **[versión más reciente](https://github.com/cp1975-byte/palco/releases/latest)**: `.deb` para Ubuntu y Mint, `.rpm` para Fedora, `.AppImage` para los demás. |

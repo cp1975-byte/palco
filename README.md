@@ -13,7 +13,7 @@
 | Your device | What to do |
 |---|---|
 | **iPhone or iPad** | Open **[cp1975-byte.github.io/palco](https://cp1975-byte.github.io/palco/)** in Safari, then Share ▸ **Add to Home Screen**. One minute. |
-| **Android** (8 or newer) | Download the **[app (.apk)](https://github.com/cp1975-byte/palco/releases/download/v0.11.2/palco-0.11.2.apk)** and open it. Android asks for permission to install it. |
+| **Android** (8 or newer) | Download the `.apk` from the **[newest version](https://github.com/cp1975-byte/palco/releases/latest)** and open it. Android asks for permission to install it. |
 | **Windows** | Download the file ending in `-setup.exe` from the **[newest version](https://github.com/cp1975-byte/palco/releases/latest)** and open it. |
 | **Mac** (macOS 14, or 13.4 with Intel) | Download the `-mac.dmg` from the **[newest version](https://github.com/cp1975-byte/palco/releases/latest)**. The steps are inside. |
 | **Linux** (2024 or newer) | From the **[newest version](https://github.com/cp1975-byte/palco/releases/latest)**: `.deb` for Ubuntu and Mint, `.rpm` for Fedora, `.AppImage` for any other. |
