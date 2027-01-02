@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Palco</title>
+<meta name="description" content="Open-source songbook for musicians: chord charts, sets, transpose, metronome.">
+<!-- when the link is shared -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Palco">
+<meta property="og:description" content="Your songs, chords and setlists, on stage. Free and open source.">
+<meta property="og:url" content="https://cp1975-byte.github.io/palco/">
+<meta property="og:image" content="https://cp1975-byte.github.io/palco/preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Palco">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #15172a; color: #e4e6f4; font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
+  /* smaller, and iOS zooms the page when a text field is touched */
+  input { font-size: 16px; }
+  #edges { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #wait, #note { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #15172a; }
+  #wait[hidden], #note[hidden] { display: none; }
+  #wait img { width: 112px; border-radius: 25px; animation: breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { #wait img { animation: none; } }
+  #note { padding: 24px; z-index: 2; justify-items: start; grid-template-columns: minmax(0, 420px); }
+  #note h1 { font-size: 24px; margin: 0; }
+  #note ol { margin: 0; padding-left: 1.3em; display: grid; gap: 12px; }
+  #note p { margin: 0; }
+  #note small { color: #a0a5c4; overflow-wrap: anywhere; }
+  #note button { font: inherit; color: #15172a; background: #ffb13d; border: 0; border-radius: 10px; padding: 12px 18px; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="edges"></div>
+<div id="wait"><img src="icon-192.png" alt="Palco"></div>
+<div id="note" hidden></div>
+<noscript>Palco needs JavaScript.</noscript>
+<script type="module" src="palco.js"></script>
+</body>
+</html>
