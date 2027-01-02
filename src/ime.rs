@@ -50,7 +50,30 @@ mod imp {
         file_event(super::FileEvent::Picked(token, list));
     }
 
+    /// The "file" of an installation that did not go through (Files.install).
+    const INSTALL: jlong = -77;
+    static NOT_INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    /// Ask the system to install a newer Palco from this file.
+    pub fn install(path: &str) {
+        let asked = call_static(|b| &b.files, "install", "(Landroid/app/Activity;JLjava/lang/String;)V", &|env, a| Ok(vec![act(env, a)?, jni::objects::JValueOwned::Long(INSTALL), jstr(env, path)?]), &done);
+        if asked.is_none() {
+            NOT_INSTALLED.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub fn install_failed() -> bool {
+        NOT_INSTALLED.swap(false, Ordering::Relaxed)
+    }
+
     extern "system" fn on_saved(_env: JNIEnv, _class: JClass, token: jlong, ok: jni::sys::jboolean) {
+        if token == INSTALL {
+            NOT_INSTALLED.store(true, Ordering::Relaxed);
+            if let Some(c) = CTX.get() {
+                c.request_repaint();
+            }
+            return;
+        }
         file_event(super::FileEvent::Saved(token, ok != 0));
     }
 
@@ -690,6 +713,18 @@ pub fn place(token: i64, name: &str, mime: &str) -> bool {
 /// Android: write `src` over the file chosen with `place`; answers with `Saved`.
 pub fn rewrite(token: i64, src: &str, uri: &str) -> bool {
     imp::rewrite(token, src, uri)
+}
+
+/// Android: ask the system to install a newer Palco from `path`.
+#[cfg(target_os = "android")]
+pub fn install(path: &str) {
+    imp::install(path)
+}
+
+/// Android: the installation asked for did not go through (told once).
+#[cfg(target_os = "android")]
+pub fn install_failed() -> bool {
+    imp::install_failed()
 }
 
 /// Android: share text with another app (WhatsApp, e-mail...). False on a computer.

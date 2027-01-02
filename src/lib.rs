@@ -33,6 +33,8 @@ pub mod song;
 pub mod theme;
 pub mod tone;
 pub mod webimport;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod renew;
 #[cfg(windows)]
 pub mod webwindow;
 pub mod widgets;
@@ -142,6 +144,7 @@ fn android_main(android: winit::platform::android::activity::AndroidApp) {
     }));
     android_log("Palco starting");
     let _ = ANDROID_APP.set(android.clone());
+    renew::tidy();
     // eframe 0.31 needs the Android app handle in `android_app`; without it it refuses to
     // start ("NativeOptions is missing required android_app") and the app closes at once.
     let options = eframe::NativeOptions {

@@ -80,6 +80,15 @@ fn main() -> eframe::Result<()> {
                 palco::studio_engine::leave();
                 return Ok(());
             }
+            // install the newest version, without the window
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            "--update" => {
+                if let Err(e) = palco::renew::from_terminal() {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
+                return Ok(());
+            }
             // files to open: double-clicked, "open with", or written after the name
             f if !f.starts_with("--") => {
                 let p = std::path::absolute(f).unwrap_or_else(|_| PathBuf::from(f));
@@ -103,6 +112,10 @@ fn main() -> eframe::Result<()> {
         },
         _ => None,
     };
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if screenshot.is_none() {
+        palco::renew::tidy();
+    }
     let fixed = screenshot.is_some() || size.is_some();
     // checks draw a phone-sized window; on a computer the app opens wide
     let size = size.unwrap_or(if screenshot.is_some() { [430.0, 900.0] } else { [1280.0, 820.0] });
@@ -139,6 +152,8 @@ fn main() -> eframe::Result<()> {
     let r = palco::run(options, palco::Launch { data_dir, screenshot, open, files });
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if r.is_ok() {
+        drop(_only);
+        palco::renew::finish();
         palco::studio_engine::leave();
     }
     r

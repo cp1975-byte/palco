@@ -3,10 +3,15 @@ package org.palco.app;
 import android.app.Activity;
 import android.app.Fragment;
 import android.app.FragmentManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
@@ -223,6 +228,83 @@ public class Files {
                 }
             }
         });
+    }
+
+    /**
+     * Install a newer Palco from a file that was already checked. The system shows its own
+     * question; it only accepts an app signed with the same key. Answers only when it failed.
+     */
+    public static void install(final Activity a, final long token, final String path) {
+        new Thread(new Runnable() {
+            public void run() {
+                PackageInstaller all = a.getPackageManager().getPackageInstaller();
+                int id = -1;
+                try {
+                    File f = new File(path);
+                    PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                    p.setAppPackageName(a.getPackageName());
+                    p.setSize(f.length());
+                    id = all.createSession(p);
+                    PackageInstaller.Session s = all.openSession(id);
+                    try {
+                        InputStream in = new FileInputStream(f);
+                        OutputStream out = s.openWrite("palco", 0, f.length());
+                        try {
+                            byte[] buf = new byte[1 << 16];
+                            int n;
+                            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                            s.fsync(out);
+                        } finally {
+                            in.close();
+                            out.close();
+                        }
+                        // a name nobody else can know: only the system answers to it
+                        String action = a.getPackageName() + ".install." + java.util.UUID.randomUUID();
+                        BroadcastReceiver r = new BroadcastReceiver() {
+                            @Override
+                            public void onReceive(Context c, Intent i) {
+                                int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                                if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                                    try {
+                                        Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
+                                        a.startActivity(ask);
+                                        return;
+                                    } catch (Exception e) {
+                                        st = PackageInstaller.STATUS_FAILURE;
+                                    }
+                                }
+                                try {
+                                    a.getApplicationContext().unregisterReceiver(this);
+                                } catch (Exception e) {
+                                }
+                                android.util.Log.i("Palco", "install: " + st + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+                                // (the person said no: nothing to tell)
+                                if (st != PackageInstaller.STATUS_SUCCESS && st != PackageInstaller.STATUS_FAILURE_ABORTED) onSaved(token, false);
+                            }
+                        };
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            a.getApplicationContext().registerReceiver(r, new IntentFilter(action), Context.RECEIVER_NOT_EXPORTED);
+                        } else {
+                            a.getApplicationContext().registerReceiver(r, new IntentFilter(action));
+                        }
+                        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                        PendingIntent back = PendingIntent.getBroadcast(a, id, new Intent(action).setPackage(a.getPackageName()), flags);
+                        s.commit(back.getIntentSender());
+                    } finally {
+                        s.close();
+                    }
+                } catch (Throwable t) {
+                    android.util.Log.e("Palco", "install", t);
+                    if (id >= 0) {
+                        try {
+                            all.abandonSession(id);
+                        } catch (Exception e) {
+                        }
+                    }
+                    onSaved(token, false);
+                }
+            }
+        }).start();
     }
 
     /** The system screen with the USB network switch ("USB tethering"). */

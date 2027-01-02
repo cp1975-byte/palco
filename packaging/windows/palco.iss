@@ -69,3 +69,11 @@ Name: "{autodesktop}\Palco"; Filename: "{app}\palco.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\palco.exe"; Description: "{cm:LaunchProgram,Palco}"; Flags: nowait postinstall skipifsilent
+; an update that Palco itself started (src/renew.rs): open it again
+Filename: "{app}\palco.exe"; Flags: nowait; Check: Reopen
+
+[Code]
+function Reopen: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:REOPEN|0}') = '1');
+end;

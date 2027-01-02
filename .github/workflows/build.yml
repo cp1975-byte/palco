@@ -6,7 +6,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, updates]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -76,6 +76,10 @@ jobs:
           Get-ChildItem $src
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DVersion=$version" "/DSource=..\..\$src" packaging\windows\palco.iss
           Get-ChildItem dist
+      # installed, and then told of a newer version (the same installer): does it install it?
+      - name: Update by itself
+        shell: pwsh
+        run: ./packaging/windows/check-update.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: palco-windows
@@ -107,6 +111,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Packages
         run: ./packaging/linux/make-packages.sh
+      - name: Update by itself
+        run: |
+          sudo apt-get install -y xvfb libegl1 libgl1-mesa-dri libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1
+          ./packaging/linux/check-update.sh dist/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: palco-linux

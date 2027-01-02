@@ -1,75 +1,42 @@
-//! Says when there is a newer Palco. Once a day the app reads the list of releases on GitHub
-//! (nothing about the person or the songs is sent); the web version is told by the browser.
-//! It only tells: installing stays in the hands of whoever uses it.
+//! Says when there is a newer Palco, and installs it when asked to. Once a day the app reads the
+//! list of releases on GitHub (nothing about the person or the songs is sent); the web version
+//! is told by the browser. The downloading and installing is in `renew.rs`.
 use super::*;
-
 #[cfg(not(target_arch = "wasm32"))]
-const LIST: &str = "https://api.github.com/repos/cp1975-byte/palco/releases?per_page=15";
+use crate::renew::{self, newer, VERSION};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::{atomic::{AtomicBool, AtomicU32, Ordering}, mpsc::Receiver, Arc};
+
 #[cfg(not(target_arch = "wasm32"))]
 const DAY: u64 = 86_400;
 
-/// How the file for this kind of device ends.
 #[cfg(not(target_arch = "wasm32"))]
-const FILE: &str = if cfg!(target_os = "android") {
-    ".apk"
-} else if cfg!(target_os = "ios") {
-    ".ipa"
-} else if cfg!(target_os = "macos") {
-    ".dmg"
-} else if cfg!(windows) {
-    "-setup.exe"
-} else {
-    ".AppImage"
-};
+struct Download {
+    rx: Receiver<Result<renew::Ready, String>>,
+    /// thousandths
+    done: Arc<AtomicU32>,
+    cancel: Arc<AtomicBool>,
+}
 
 #[derive(Default)]
 pub(super) struct Updates {
     /// the newest version, or why it could not be read
     #[cfg(not(target_arch = "wasm32"))]
-    rx: Option<std::sync::mpsc::Receiver<Result<Option<String>, String>>>,
+    rx: Option<Receiver<Result<Option<String>, String>>>,
     /// asked for in About: the answer is shown there
     #[cfg(not(target_arch = "wasm32"))]
     asked: bool,
     #[cfg(not(target_arch = "wasm32"))]
     answer: String,
-    /// web version: "later" was chosen
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(not(target_arch = "wasm32"))]
+    download: Option<Download>,
+    #[cfg(not(target_arch = "wasm32"))]
+    ready: Option<renew::Ready>,
+    /// why the last try failed
+    #[cfg(not(target_arch = "wasm32"))]
+    failed: String,
+    /// "later" was chosen
     later: bool,
-}
-
-fn numbers(version: &str) -> Option<[u32; 3]> {
-    let mut n = version.trim().trim_start_matches('v').split('.').map(|p| p.parse().ok());
-    let all = [n.next()??, n.next()??, n.next()??];
-    n.next().is_none().then_some(all)
-}
-
-fn newer(version: &str, than: &str) -> bool {
-    matches!((numbers(version), numbers(than)), (Some(a), Some(b)) if a > b)
-}
-
-/// The newest finished release that has a file for this kind of device.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-fn newest(list: &str, file: &str) -> Option<String> {
-    let all: serde_json::Value = serde_json::from_str(list).ok()?;
-    let has_file = |r: &serde_json::Value| r["assets"].as_array().is_some_and(|a| a.iter().any(|f| f["name"].as_str().is_some_and(|n| n.ends_with(file))));
-    all.as_array()?
-        .iter()
-        .filter(|r| r["draft"] != true && r["prerelease"] != true && has_file(r))
-        .filter_map(|r| Some((numbers(r["tag_name"].as_str()?)?, r["tag_name"].as_str()?)))
-        .max()
-        .map(|(n, _)| format!("{}.{}.{}", n[0], n[1], n[2]))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_list() -> Result<Option<String>, String> {
-    use std::io::Read;
-    // (another address, for checks)
-    let url = std::env::var("PALCO_UPDATES").unwrap_or_else(|_| LIST.into());
-    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(20)).user_agent(concat!("Palco/", env!("CARGO_PKG_VERSION"))).build();
-    let answer = agent.get(&url).set("Accept", "application/vnd.github+json").call().map_err(|_| tr("Não foi possível saber: sem ligação à internet?").to_string())?;
-    let mut list = String::new();
-    answer.into_reader().take(4 << 20).read_to_string(&mut list).map_err(|e| e.to_string())?;
-    Ok(newest(&list, FILE))
 }
 
 impl PalcoApp {
@@ -84,7 +51,7 @@ impl PalcoApp {
                 ui.label(RichText::new(text).size(14.0).color(LIST_TEXT));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if super::panels::primary_button(ui, yes, SECONDARY) {
+                    if !yes.is_empty() && super::panels::primary_button(ui, yes, SECONDARY) {
                         answer = Some(true);
                     }
                     if ui.button(no).clicked() {
@@ -119,44 +86,157 @@ impl PalcoApp {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn update_notice(&mut self, ctx: &egui::Context, now: f64) {
-        if let Some(r) = self.updates.rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            self.updates.rx = None;
-            self.updates.answer = match r {
-                Ok(v) => {
-                    self.lib.settings.update_found = v.unwrap_or_default();
-                    self.dirty = true;
-                    if newer(&self.lib.settings.update_found, env!("CARGO_PKG_VERSION")) { String::new() } else { tr("Tem a versão mais recente.").into() }
-                }
-                Err(e) => e,
-            };
-        }
-        if self.shot_mode || !self.lib.settings.update_tell {
+        self.update_answers(ctx);
+        if self.shot_mode {
             return;
         }
         // a few seconds after opening, and then once a day
-        let today = library::unix_now();
-        if now <= 5.0 {
-            // (nothing else may happen on the screen until then)
-            ctx.request_repaint_after(std::time::Duration::from_millis(5100));
+        if self.lib.settings.update_tell {
+            let today = library::unix_now();
+            if now <= 5.0 {
+                // (nothing else may happen on the screen until then)
+                ctx.request_repaint_after(std::time::Duration::from_millis(5100));
+            }
+            if now > 5.0 && self.updates.rx.is_none() && today.abs_diff(self.lib.settings.update_last) >= DAY {
+                self.look_for_update(ctx);
+            }
         }
-        if now > 5.0 && self.updates.rx.is_none() && today.abs_diff(self.lib.settings.update_last) >= DAY {
-            self.look_for_update(ctx);
+        if !self.quiet_moment() || self.updates.later {
+            return;
+        }
+        // what was asked for, step by step
+        if let Some(text) = self.download_text() {
+            if self.notice(ctx, "update", &text, "", tr("Cancelar")) == Some(false) {
+                self.cancel_download();
+            }
+            return;
+        }
+        if self.updates.ready.is_some() {
+            let (text, yes) = self.ready_text();
+            match self.notice(ctx, "update", &text, yes, tr("Mais tarde")) {
+                Some(true) => self.install_update(ctx),
+                Some(false) => self.updates.later = true,
+                None => {}
+            }
+            return;
+        }
+        if !self.updates.failed.is_empty() {
+            let text = crate::tf!("Não foi possível atualizar: {}", self.updates.failed);
+            if let Some(yes) = self.notice(ctx, "update", &text, tr("Ver a página"), tr("Agora não")) {
+                if yes {
+                    self.open_release(ctx, &self.lib.settings.update_found);
+                }
+                self.updates.failed.clear();
+            }
+            return;
         }
         let found = self.lib.settings.update_found.clone();
-        if !newer(&found, env!("CARGO_PKG_VERSION")) || found == self.lib.settings.update_seen || !self.quiet_moment() {
+        if !self.lib.settings.update_tell || !newer(&found, VERSION) || found == self.lib.settings.update_seen {
             return;
         }
         let mut text = crate::tf!("Há uma versão nova do Palco: {found}.");
         if cfg!(target_os = "ios") {
             text = format!("{text} {}", tr("Instala-se com o computador, como da primeira vez, sem apagar a app: as músicas ficam."));
         }
-        if let Some(yes) = self.notice(ctx, "update", &text, tr("Ver e descarregar"), tr("Agora não")) {
+        if let Some(yes) = self.notice(ctx, "update", &text, self.update_button(), tr("Agora não")) {
             if yes {
-                self.open_release(ctx, &found);
+                self.start_update(ctx, &found);
             }
             // (it stays in About)
             self.lib.settings.update_seen = found;
             self.dirty = true;
+        }
+    }
+
+    /// What the threads and the system have to say.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn update_answers(&mut self, ctx: &egui::Context) {
+        if let Some(r) = self.updates.rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.updates.rx = None;
+            self.updates.answer = match r {
+                Ok(v) => {
+                    self.lib.settings.update_found = v.unwrap_or_default();
+                    self.dirty = true;
+                    if newer(&self.lib.settings.update_found, VERSION) { String::new() } else { tr("Tem a versão mais recente.").into() }
+                }
+                Err(e) => e,
+            };
+        }
+        if let Some(d) = &self.updates.download {
+            match d.rx.try_recv() {
+                Ok(r) => {
+                    self.updates.download = None;
+                    match r {
+                        Ok(r) => self.updates.ready = Some(r),
+                        Err(e) => self.updates.failed = e,
+                    }
+                }
+                Err(_) => ctx.request_repaint_after(std::time::Duration::from_millis(250)),
+            }
+        }
+        #[cfg(target_os = "android")]
+        if crate::ime::install_failed() {
+            self.updates.failed = tr("o Android não a instalou").into();
+            self.updates.later = false;
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn update_button(&self) -> &'static str {
+        if renew::possible() { tr("Atualizar agora") } else { tr("Ver e descarregar") }
+    }
+
+    /// Bring it, where Palco can install it; the page of the release elsewhere.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn start_update(&mut self, ctx: &egui::Context, version: &str) {
+        if !renew::possible() {
+            self.open_release(ctx, version);
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (done, cancel) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicBool::new(false)));
+        self.updates.failed.clear();
+        self.updates.later = false;
+        self.updates.download = Some(Download { rx, done: done.clone(), cancel: cancel.clone() });
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(renew::fetch(&done, &cancel));
+            ctx.request_repaint();
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn cancel_download(&mut self) {
+        if let Some(d) = self.updates.download.take() {
+            d.cancel.store(true, Ordering::Relaxed);
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn download_text(&self) -> Option<String> {
+        let d = self.updates.download.as_ref()?;
+        let (found, percent) = (&self.lib.settings.update_found, d.done.load(Ordering::Relaxed) / 10);
+        Some(crate::tf!("A descarregar o Palco {found}: {percent}%"))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn ready_text(&self) -> (String, &'static str) {
+        let found = self.updates.ready.as_ref().map_or("", |r| r.version.as_str());
+        if cfg!(target_os = "android") {
+            (crate::tf!("O Palco {found} está pronto. O Android pergunta se o quer instalar. As músicas ficam."), tr("Instalar"))
+        } else {
+            (crate::tf!("O Palco {found} está pronto. O Palco fecha e volta a abrir já atualizado. As músicas ficam."), tr("Fechar e atualizar"))
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn install_update(&mut self, ctx: &egui::Context) {
+        let Some(r) = self.updates.ready.clone() else { return };
+        self.save_if_dirty();
+        // (Android: when the person says no to the system, it is still ready in About)
+        self.updates.later = true;
+        if renew::install(r) {
+            ctx.send_viewport_cmd(ViewportCommand::Close);
         }
     }
 
@@ -168,7 +248,7 @@ impl PalcoApp {
         self.updates.rx = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(read_list());
+            let _ = tx.send(renew::look().map(|f| f.map(|f| f.version)));
             ctx.request_repaint();
         });
     }
@@ -187,9 +267,26 @@ impl PalcoApp {
         ui.add_space(10.0);
         group_label(ui, tr("Atualizações"));
         let found = self.lib.settings.update_found.clone();
-        if newer(&found, env!("CARGO_PKG_VERSION")) {
+        if let Some(text) = self.download_text() {
+            ui.label(text);
+            if ui.button(tr("Cancelar")).clicked() {
+                self.cancel_download();
+            }
+        } else if self.updates.ready.is_some() {
+            let (text, yes) = self.ready_text();
+            ui.label(text);
+            if super::panels::primary_button(ui, yes, APP_COLOR) {
+                self.install_update(ui.ctx());
+            }
+        } else if newer(&found, VERSION) {
             ui.label(crate::tf!("Há uma versão nova do Palco: {found}."));
-            if super::panels::primary_button(ui, tr("Ver e descarregar"), APP_COLOR) {
+            if !self.updates.failed.is_empty() {
+                ui.label(RichText::new(crate::tf!("Não foi possível atualizar: {}", self.updates.failed)).color(DARK_LABEL));
+            }
+            if super::panels::primary_button(ui, self.update_button(), APP_COLOR) {
+                self.start_update(ui.ctx(), &found);
+            }
+            if renew::possible() && ui.button(tr("Ver a página")).clicked() {
                 self.open_release(ui.ctx(), &found);
             }
         } else if self.updates.rx.is_some() {
@@ -210,29 +307,4 @@ impl PalcoApp {
 
     #[cfg(target_arch = "wasm32")]
     pub(super) fn updates_part(&mut self, _ui: &mut Ui) {}
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn versions() {
-        assert!(newer("0.12.1", "0.12.0") && newer("0.13.0", "0.12.9") && newer("0.12.10", "0.12.9") && newer("v1.0.0", "0.99.0"));
-        assert!(!newer("0.12.0", "0.12.0") && !newer("0.11.9", "0.12.0") && !newer("", "0.12.0") && !newer("models-1", "0.12.0") && !newer("1.0.0.1", "0.12.0"));
-    }
-
-    #[test]
-    fn only_with_a_file_for_this_device() {
-        let list = r#"[
-            {"tag_name":"v0.14.0","draft":false,"prerelease":true,"assets":[{"name":"palco-0.14.0.apk"}]},
-            {"tag_name":"v0.13.0","draft":false,"prerelease":false,"assets":[{"name":"Palco-0.13.0-mac.dmg"}]},
-            {"tag_name":"models-1","draft":false,"prerelease":false,"assets":[{"name":"x.apk"}]},
-            {"tag_name":"v0.9.0","draft":false,"prerelease":false,"assets":[{"name":"palco-0.9.0.apk"}]},
-            {"tag_name":"v0.12.1","draft":false,"prerelease":false,"assets":[{"name":"palco-0.12.1.apk"},{"name":"Palco-0.12.1-mac.dmg"}]}]"#;
-        assert_eq!(newest(list, ".apk").as_deref(), Some("0.12.1"));
-        assert_eq!(newest(list, ".dmg").as_deref(), Some("0.13.0"));
-        assert_eq!(newest(list, ".ipa"), None);
-        assert_eq!(newest("<html>", ".apk"), None);
-    }
 }

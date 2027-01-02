@@ -1,0 +1,68 @@
+# The Android app: the Java helpers compiled, and an installed Palco updated by itself in an
+# emulator. With the two secrets ANDROID_KEYSTORE (the key file in base64) and
+# ANDROID_KEYSTORE_PASSWORD, a version tag also attaches the signed app to that release.
+name: android
+
+on:
+  push:
+    branches: [main, updates]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Tools
+        run: |
+          cargo install cargo-apk
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          ls "$ANDROID_HOME/ndk"
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - name: Java helpers
+        run: |
+          ./android/build-dex.sh
+          cp android/palco-ime.dex /tmp/new.dex
+          echo "DEX $(gzip -9c /tmp/new.dex | base64 -w0)"
+      # a key for this check alone
+      - name: Two versions
+        run: ./packaging/android/make-check.sh
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Update by itself
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: ./packaging/android/check-update.sh shots
+      - name: TEMP pictures in the log
+        if: always()
+        run: |
+          sudo apt-get install -y imagemagick >/dev/null
+          for f in shots/*.png; do convert "$f" -resize x700 -quality 45 /tmp/x.jpg && echo "PIC $(basename $f) $(base64 -w0 /tmp/x.jpg)"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palco-android-pictures
+          path: shots
