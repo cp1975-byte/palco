@@ -23,16 +23,20 @@ $p = Start-Process "$app\palco.exe" -ArgumentList "--update" -Wait -PassThru
 Start-Sleep 5
 if ($p.ExitCode -eq 0 -or (Test-Path "$app\LICENSE.txt")) { throw "a wrong file was accepted" }
 
+$data = "$env:APPDATA\Palco"
+Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
 List $sum
 $p = Start-Process "$app\palco.exe" -ArgumentList "--update" -PassThru
 $ok = $false; $open = $false
 foreach ($i in 1..90) {
   Start-Sleep 1
   $ok = Test-Path "$app\LICENSE.txt"
-  $open = $open -or [bool](Get-Process palco -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id })
+  # made when Palco opens with its window (this machine may have no graphics to keep it open)
+  $open = Test-Path "$data\palco.aberto"
   if ($ok -and $open) { break }
 }
 Get-Process palco* -ErrorAction SilentlyContinue | Stop-Process -Force
 Stop-Process $server
+Get-ChildItem -Recurse "$env:LOCALAPPDATA\Palco" -Filter *.log -ErrorAction SilentlyContinue | Get-Content | Select-String "Run entry|palco.exe|Exit|error" | Select-Object -Last 15
 "installed again: $ok; opened again: $open"
 if (-not ($ok -and $open)) { throw "the update did not go through" }

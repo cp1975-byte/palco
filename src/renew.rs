@@ -232,7 +232,7 @@ fn put_in_place(r: &Ready) -> Result<(), String> {
     #[cfg(windows)]
     {
         // the installer shows its progress, and opens Palco again (see palco.iss)
-        std::process::Command::new(&r.file).args(["/SP-", "/SILENT", "/NORESTART", "/CLOSEAPPLICATIONS", "/REOPEN=1"]).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new(&r.file).args(["/SP-", "/SILENT", "/NORESTART", "/CLOSEAPPLICATIONS", "/REOPEN=1"]).arg(format!("/LOG={}", r.file.with_extension("log").display())).spawn().map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "linux")]
     if let Some(a) = appimage() {

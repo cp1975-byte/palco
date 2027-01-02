@@ -38,8 +38,6 @@ jobs:
       - name: Java helpers
         run: |
           ./android/build-dex.sh
-          cp android/palco-ime.dex /tmp/new.dex
-          echo "DEX $(gzip -9c /tmp/new.dex | base64 -w0)"
       # a key for this check alone
       - name: Two versions
         run: ./packaging/android/make-check.sh
@@ -59,7 +57,7 @@ jobs:
       - name: TEMP pictures in the log
         if: always()
         run: |
-          sudo apt-get install -y imagemagick >/dev/null
+          sudo apt-get update >/dev/null; sudo apt-get install -y imagemagick >/dev/null
           for f in shots/*.png; do convert "$f" -resize x700 -quality 45 /tmp/x.jpg && echo "PIC $(basename $f) $(base64 -w0 /tmp/x.jpg)"; done
       - uses: actions/upload-artifact@v4
         if: always()
