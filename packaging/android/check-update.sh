@@ -16,11 +16,16 @@ json.dump([{"tag_name": "v%s" % os.popen("grep -m1 ^version Cargo.toml | cut -d'
 PY
 python3 -m http.server 8150 -d target/check/www > target/check/server.log 2>&1 &
 trap 'kill %1' EXIT
-adb root; sleep 3; adb wait-for-device
+# (the emulator goes away for a moment when it changes to root)
+adb root; sleep 5
+for _ in $(seq 60); do [ "$(adb shell 'id -u; getprop sys.boot_completed' 2>/dev/null | tr -d '\r\n ')" = 01 ] && break; sleep 2; done
+sleep 10
 # one pixel for each point, so that the places to tap are known
 adb shell wm size 402x780; adb shell wm density 160
 adb install target/check/old.apk
-start; sleep 15; shot first
+start
+for _ in $(seq 30); do sleep 4; adb shell test -s $lib && break; done
+sleep 5; shot first
 adb shell am force-stop $id
 adb shell ls -la /data/data/$id/files
 adb pull $lib target/check/library.json
@@ -35,7 +40,7 @@ adb push target/check/library.json /data/local/tmp/library.json
 adb shell "cat /data/local/tmp/library.json > $lib"
 adb shell appops set $id REQUEST_INSTALL_PACKAGES allow
 before=$(version)
-start; sleep 20; shot notice
+start; sleep 30; shot notice
 adb shell input tap 85 70; sleep 25; shot ready
 adb shell input tap 60 87; sleep 15; shot question
 adb logcat -d -s Palco | tail -20; cat target/check/server.log
